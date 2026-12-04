@@ -32,7 +32,7 @@ prek = "0.5.12"
 # Pinned to 1.11.0: newer revive added var-naming rules that flag the existing
 # `shared` package name, and revive.toml is intentionally off-limits.
 "go:github.com/mgechev/revive" = "v1.17.1"
-shfmt = "3.14.1"
+shfmt = "3.15.0"
 "go:honnef.co/go/tools/cmd/staticcheck" = "0.8.2"
 trivy = "0.76.2"
 # yamllint (pypi backend) installs from its uv.lock in .mise/locks/, which
