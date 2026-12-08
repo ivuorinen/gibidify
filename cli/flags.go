@@ -210,7 +210,9 @@ func formatForExtension(ext string) string {
 	}
 }
 
-// setDefaultDestination sets the default destination if not provided.
+// setDefaultDestination sets the default destination if not provided: the
+// source directory's name with the format's extension, which is the format's
+// name except for markdown, written .md as markdown files usually are.
 func (f *Flags) setDefaultDestination() error {
 	if f.Destination == "" {
 		absRoot, err := filepath.Abs(f.SourceDir)
@@ -219,8 +221,11 @@ func (f *Flags) setDefaultDestination() error {
 				err, shared.ErrorTypeFileSystem, shared.CodeFSPathResolution, "cannot resolve source path",
 			).WithFilePath(f.SourceDir)
 		}
-		baseName := shared.BaseName(absRoot)
-		f.Destination = baseName + "." + f.Format
+		ext := "." + f.Format
+		if f.Format == shared.FormatMarkdown {
+			ext = ".md"
+		}
+		f.Destination = shared.BaseName(absRoot) + ext
 	}
 
 	// Validate destination path for security
