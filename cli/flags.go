@@ -53,8 +53,9 @@ func ParseFlags() (*Flags, error) {
 		flags.LogLevel = string(shared.LogLevelInfo)
 	}
 
-	// Validation and the default destination's extension use the normalized
-	// format, the exact value StartWriter switches on.
+	// Validation, the comparison with the destination's extension and the
+	// default destination's extension use the normalized format, the exact
+	// value StartWriter switches on.
 	flags.Format = strings.ToLower(strings.TrimSpace(flags.Format))
 
 	// --version is a terminal action that does not require source/destination validation.
@@ -63,6 +64,10 @@ func ParseFlags() (*Flags, error) {
 	}
 
 	if err := flags.validate(); err != nil {
+		return nil, err
+	}
+
+	if err := flags.matchFormatToDestination(isFlagSet(fs, shared.CLIArgFormat)); err != nil {
 		return nil, err
 	}
 
@@ -80,7 +85,8 @@ func newFlagSet(flags *Flags) *flag.FlagSet {
 	fs.StringVar(&flags.Destination, "destination", "", "Output file to write aggregated code")
 	fs.StringVar(&flags.Prefix, "prefix", "", "Text to add at the beginning of the output file")
 	fs.StringVar(&flags.Suffix, "suffix", "", "Text to add at the end of the output file")
-	fs.StringVar(&flags.Format, shared.CLIArgFormat, shared.FormatJSON, "Output format (json, markdown, yaml)")
+	fs.StringVar(&flags.Format, shared.CLIArgFormat, shared.FormatJSON,
+		"Output format (json, markdown, yaml); if omitted, the -destination extension picks it when it names one")
 	fs.IntVar(&flags.Concurrency, shared.CLIArgConcurrency, runtime.NumCPU(),
 		"Number of concurrent workers (default: number of CPU cores)")
 	fs.BoolVar(&flags.NoColors, "no-colors", false, "Disable colored output")
@@ -158,6 +164,51 @@ func (f *Flags) validate() error {
 	}
 
 	return nil
+}
+
+// matchFormatToDestination makes the format and the destination's extension
+// agree. Without -format, an extension that names a format picks it, so
+// -destination out.md writes markdown instead of the json default. With
+// -format, another format's extension is an error: markdown in out.json is a
+// slip, not a choice. An extension naming no format (.txt, none, a device)
+// leaves the format alone, and a default destination takes its extension from
+// the format, so it always agrees.
+func (f *Flags) matchFormatToDestination(formatGiven bool) error {
+	ext := filepath.Ext(f.Destination)
+	extFormat := formatForExtension(ext)
+
+	switch {
+	case extFormat == "" || extFormat == f.Format:
+		return nil
+	case !formatGiven:
+		f.Format = extFormat
+
+		return nil
+	default:
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation,
+			shared.CodeValidationArgument,
+			fmt.Sprintf("-format %s does not match the %s extension of %s; omit -format or change the extension",
+				f.Format, ext, f.Destination),
+			"",
+			map[string]any{"format": f.Format, "destination": f.Destination},
+		)
+	}
+}
+
+// formatForExtension returns the output format a file extension names, or ""
+// when it names none. Case is ignored, so OUT.MD is markdown too.
+func formatForExtension(ext string) string {
+	switch strings.ToLower(ext) {
+	case ".json":
+		return shared.FormatJSON
+	case ".yaml", ".yml":
+		return shared.FormatYAML
+	case ".md", ".markdown":
+		return shared.FormatMarkdown
+	default:
+		return ""
+	}
 }
 
 // setDefaultDestination sets the default destination if not provided.
