@@ -214,6 +214,11 @@ version = "1.17.1"
 backend = "go:github.com/mgechev/revive"
 specifiers = ["v1.17.1"]
 
+[[tools."go:github.com/mibk/dupl"]]
+version = "1.1.0"
+backend = "go:github.com/mibk/dupl"
+specifiers = ["v1.1.0"]
+
 [[tools."go:github.com/rillig/gobco"]]
 version = "1.3.3"
 backend = "go:github.com/rillig/gobco"
@@ -223,6 +228,11 @@ specifiers = ["v1.3.3"]
 version = "2.30.0"
 backend = "go:github.com/securego/gosec/v2/cmd/gosec"
 specifiers = ["v2.30.0"]
+
+[[tools."go:golang.org/x/tools/cmd/deadcode"]]
+version = "0.53.0"
+backend = "go:golang.org/x/tools/cmd/deadcode"
+specifiers = ["0.53.0"]
 
 [[tools."go:golang.org/x/tools/cmd/goimports"]]
 version = "0.53.0"

@@ -3,6 +3,7 @@
 .PHONY: help all build install
 .PHONY: test test-verbose test-coverage test-branch-coverage
 .PHONY: fmt fmt-check lint lint-go lint-static lint-sec lint-yaml lint-yamllint lint-actions lint-make lint-md lint-shell lint-docker lint-sast
+.PHONY: dupl deadcode
 .PHONY: ci
 .PHONY: security security-full vuln-check gosec-sarif vuln-sarif
 .PHONY: clean update-deps dev-setup hooks-setup
@@ -104,6 +105,15 @@ lint-sast: ## Static analysis with opengrep registry rule packs
 	$(MISE) opengrep scan --error --quiet \
 		--config p/golang --config p/secrets --config p/github-actions \
 		--config p/dockerfile --config p/security-audit --config p/trailofbits .
+
+# Analysis (reports, not run by lint) ----------------------------------------
+
+dupl: ## Report duplicated code, tests included (dupl)
+	$(MISE) dupl .
+
+# deadcode starts from main, so a function only tests call is listed too.
+deadcode: ## Report functions unreachable from main (deadcode)
+	$(MISE) deadcode .
 
 # CI -------------------------------------------------------------------------
 

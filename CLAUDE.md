@@ -41,6 +41,8 @@ yamllint)
 **Performance**: optimize-operands-order, string-format, range optimizations
 **Format**: line-length ≤120 chars, EditorConfig (LF, tabs), gofmt/goimports
 **Testing**: error handling best practices, 0 tolerance policy
+**Reports** (not run by `make lint`): `make dupl` (duplicated code) and
+`make deadcode` (functions unreachable from main, so test-only hooks show up)
 
 **CRITICAL**: All rules are non-negotiable unless the user explicitly asks to
 change one (see revive.toml Restrictions below).

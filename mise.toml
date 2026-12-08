@@ -11,6 +11,9 @@ checkmake = "0.3.2"
 editorconfig-checker = "4.0.2"
 gitleaks = "8.30.1"
 "go:golang.org/x/tools/cmd/goimports" = "0.53.0"
+# deadcode (`make deadcode`) lists functions no path from main reaches. Same
+# x/tools release as goimports.
+"go:golang.org/x/tools/cmd/deadcode" = "0.53.0"
 # govulncheck deliberately tracks latest: the vuln DB is fetched live from
 # vuln.go.dev on each run, but the binary controls reachability analysis and
 # its bug fixes. mise.lock records the version resolved at `mise lock` time;
@@ -23,6 +26,9 @@ goreleaser = "2.20.4"
 # fileproc's open_unix.go/open_other.go pair (rillig/gobco#40). v1.3.3 reports
 # the same results on the other packages. Move up once a release has the fix.
 "go:github.com/rillig/gobco" = "v1.3.3"
+# dupl (`make dupl`) reports duplicated code: token sequences repeated across
+# the module.
+"go:github.com/mibk/dupl" = "v1.1.0"
 # gosec, revive and staticcheck type-check the module, so they use the go:
 # backend and are built with the project's Go toolchain.
 "go:github.com/securego/gosec/v2/cmd/gosec" = "v2.30.0"
