@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/ivuorinen/gibidify/config"
-	"github.com/ivuorinen/gibidify/fileproc"
-	"github.com/ivuorinen/gibidify/shared"
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
@@ -102,98 +100,6 @@ func TestNewProcessor(t *testing.T) {
 				validateProcessorFlags(t, processor, tt.flags)
 			},
 		)
-	}
-}
-
-// configureFileTypesTestCase holds test case data for file types configuration.
-type configureFileTypesTestCase struct {
-	name             string
-	fileTypesEnabled bool
-	customExtensions []string
-	wantCustom       bool
-}
-
-// setupFileTypesConfig initializes the config store for file types test.
-func setupFileTypesConfig(t *testing.T, tt configureFileTypesTestCase) {
-	t.Helper()
-	config.Reset()
-	config.SetDefaultConfig()
-	config.Set(shared.ConfigKeyFileTypesEnabled, tt.fileTypesEnabled)
-	if len(tt.customExtensions) > 0 {
-		config.Set("fileTypes.customImageExtensions", tt.customExtensions)
-	}
-}
-
-// verifyDefaultExtensions checks that default extensions are recognized.
-func verifyDefaultExtensions(t *testing.T, registry *fileproc.FileTypeRegistry) {
-	t.Helper()
-	if !registry.IsImage(testutil.TestFilePNG) {
-		t.Error("expected .png to be recognized as image (default extension)")
-	}
-	if !registry.IsImage(testutil.TestFileJPG) {
-		t.Error("expected .jpg to be recognized as image (default extension)")
-	}
-	if registry.Language(testutil.TestFileGo) == "" {
-		t.Error("expected .go to have language mapping (default extension)")
-	}
-}
-
-// verifyCustomExtensions checks that custom extensions are recognized when expected.
-func verifyCustomExtensions(t *testing.T, registry *fileproc.FileTypeRegistry, tt configureFileTypesTestCase) {
-	t.Helper()
-	if !tt.wantCustom || len(tt.customExtensions) == 0 {
-		return
-	}
-	testFile := "test" + tt.customExtensions[0]
-	if !registry.IsImage(testFile) {
-		t.Errorf("expected %s to be recognized as image (custom extension)", testFile)
-	}
-}
-
-// TestProcessorConfigureFileTypes tests file type registry configuration.
-func TestProcessorConfigureFileTypes(t *testing.T) {
-	tests := []configureFileTypesTestCase{
-		{
-			name:             "file types disabled - no custom extensions applied",
-			fileTypesEnabled: false,
-			customExtensions: []string{".testcustom"},
-			wantCustom:       false,
-		},
-		{
-			name:             "file types enabled - custom extensions applied",
-			fileTypesEnabled: true,
-			customExtensions: []string{".mycustomext"},
-			wantCustom:       true,
-		},
-		{
-			name:             "file types enabled with defaults",
-			fileTypesEnabled: true,
-			customExtensions: nil,
-			wantCustom:       false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			setupFileTypesConfig(t, tt)
-
-			if got := config.FileTypesEnabled(); got != tt.fileTypesEnabled {
-				t.Errorf("FileTypesEnabled() = %v, want %v", got, tt.fileTypesEnabled)
-			}
-
-			flags := &Flags{
-				SourceDir:   testutil.TestSourcePath,
-				Format:      shared.FormatMarkdown,
-				Concurrency: 1,
-				Destination: testutil.TestOutputMarkdown,
-			}
-			processor := NewProcessor(flags)
-			processor.configureFileTypes()
-
-			registry := fileproc.DefaultRegistry()
-			verifyDefaultExtensions(t, registry)
-			verifyCustomExtensions(t, registry, tt)
-		})
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ivuorinen/gibidify/cli"
 	"github.com/ivuorinen/gibidify/shared"
 	"github.com/ivuorinen/gibidify/testutil"
 )
@@ -24,11 +23,9 @@ func TestMainReturnsOnSuccess(t *testing.T) {
 	origVersion, origArgs, origStdout := version, os.Args, os.Stdout
 	t.Cleanup(func() {
 		version, os.Args, os.Stdout = origVersion, origArgs, origStdout
-		resetFlagState()
 	})
 
 	version = "7.7.7-main"
-	resetFlagState()
 	os.Args = []string{"gibidify", "--version"}
 
 	r, w, err := os.Pipe()
@@ -145,8 +142,10 @@ func TestExitCode(t *testing.T) {
 			wantStderr: []string{"Interrupted"},
 		},
 		{
-			name:       "user error",
-			err:        fmt.Errorf("parsing flags: %w", cli.NewCLIMissingSourceError()),
+			name: "user error",
+			err: fmt.Errorf("parsing flags: %w", shared.NewStructuredError(
+				shared.ErrorTypeValidation, shared.CodeValidationRequired, "source directory is required", "", nil,
+			)),
 			wantCode:   1,
 			wantStderr: []string{"source directory is required", "Suggestions"},
 		},
@@ -245,9 +244,7 @@ func TestExitCodeOfRun(t *testing.T) {
 			origArgs := os.Args
 			t.Cleanup(func() {
 				os.Args = origArgs
-				resetFlagState()
 			})
-			resetFlagState()
 			os.Args = tt.args(t)
 
 			var code int

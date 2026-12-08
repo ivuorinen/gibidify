@@ -47,7 +47,6 @@ func TestRunVersionFlag(t *testing.T) {
 	date = "2026-05-07"
 	builtBy = "release-test"
 
-	resetFlagState()
 	os.Args = []string{"gibidify", "--version"}
 
 	r, w, err := os.Pipe()

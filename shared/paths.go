@@ -2,21 +2,9 @@
 package shared
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 )
-
-// AbsolutePath returns the absolute path for the given path.
-// It wraps filepath.Abs with consistent error handling.
-func AbsolutePath(path string) (string, error) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", fmt.Errorf("failed to get absolute path for %s: %w", path, err)
-	}
-
-	return abs, nil
-}
 
 // BaseName returns the base name for the given path, handling special cases.
 func BaseName(absPath string) string {
@@ -36,38 +24,10 @@ func BaseName(absPath string) string {
 // read is contained by the walker (symlinks are never followed).
 func ValidateSourcePath(path string) error {
 	if path == "" {
-		return NewStructuredError(
-			ErrorTypeValidation,
-			CodeValidationRequired,
-			"source path is required",
-			"",
-			nil,
-		)
+		return NewStructuredError(ErrorTypeValidation, CodeValidationRequired, "source path is required", "", nil)
 	}
 
-	cleaned := filepath.Clean(path)
-	info, err := os.Stat(cleaned)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return NewStructuredError(ErrorTypeFileSystem, CodeFSNotFound, "source directory does not exist", path, nil)
-		}
-
-		return NewStructuredError(
-			ErrorTypeFileSystem, CodeFSAccess, "cannot access source directory", path, map[string]any{
-				"error": err.Error(),
-			},
-		)
-	}
-
-	if !info.IsDir() {
-		return NewStructuredError(
-			ErrorTypeValidation, CodeValidationPath, "source path must be a directory", path, map[string]any{
-				"is_file": true,
-			},
-		)
-	}
-
-	return nil
+	return requireDir(filepath.Clean(path), path, "source")
 }
 
 // ValidateDestinationPath validates that the destination is not a directory and
@@ -86,7 +46,6 @@ func ValidateDestinationPath(path string) error {
 		)
 	}
 
-	// Ensure the destination is not a directory
 	if info, err := os.Stat(abs); err == nil && info.IsDir() {
 		return NewStructuredError(
 			ErrorTypeValidation, CodeValidationPath, "destination cannot be a directory", path, map[string]any{
@@ -95,31 +54,32 @@ func ValidateDestinationPath(path string) error {
 		)
 	}
 
-	// Check if parent directory exists and is writable
-	parentDir := filepath.Dir(abs)
-	if parentInfo, err := os.Stat(parentDir); err != nil {
-		if os.IsNotExist(err) {
-			return NewStructuredError(
-				ErrorTypeFileSystem, CodeFSNotFound,
-				"destination parent directory does not exist", path, map[string]any{
-					"parent_dir": parentDir,
-				},
-			)
-		}
+	return requireDir(filepath.Dir(abs), path, "destination parent")
+}
 
+// requireDir returns a structured error for path unless dir exists and is a
+// directory, distinguishing a missing dir (NOT_FOUND), one that cannot be
+// stat'ed (ACCESS_DENIED) and a non-directory (INVALID_PATH), since each gets
+// different suggestions. noun names dir in the message, as in "source".
+func requireDir(dir, path, noun string) error {
+	info, err := os.Stat(dir)
+	switch {
+	case os.IsNotExist(err):
 		return NewStructuredError(
-			ErrorTypeFileSystem, CodeFSAccess, "cannot access destination parent directory", path, map[string]any{
-				"parent_dir": parentDir,
-				"error":      err.Error(),
+			ErrorTypeFileSystem, CodeFSNotFound, noun+" directory does not exist", path, map[string]any{"dir": dir},
+		)
+	case err != nil:
+		return NewStructuredError(
+			ErrorTypeFileSystem, CodeFSAccess, "cannot access "+noun+" directory", path, map[string]any{
+				"dir":   dir,
+				"error": err.Error(),
 			},
 		)
-	} else if !parentInfo.IsDir() {
+	case !info.IsDir():
 		return NewStructuredError(
-			ErrorTypeValidation, CodeValidationPath, "destination parent is not a directory", path, map[string]any{
-				"parent_dir": parentDir,
-			},
+			ErrorTypeValidation, CodeValidationPath, noun+" is not a directory", path, map[string]any{"dir": dir},
 		)
+	default:
+		return nil
 	}
-
-	return nil
 }

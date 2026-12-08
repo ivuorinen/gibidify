@@ -12,15 +12,11 @@ import (
 
 // collectFiles collects all files to be processed and returns them with the
 // number left out for exceeding the size limit. The destination is excluded so
-// a previous run's output inside the source tree is not ingested as input.
+// a previous run's output inside the source tree is not ingested as input; it
+// is matched by file identity, so it needs no conversion to an absolute path.
 func (p *Processor) collectFiles() ([]string, int, error) {
-	var exclude []string
-	if absDest, err := shared.AbsolutePath(p.flags.Destination); p.flags.Destination != "" && err == nil {
-		exclude = append(exclude, absDest)
-	}
-
 	files, skipped, err := fileproc.CollectFiles(p.flags.SourceDir, fileproc.WalkOptions{
-		Exclude:          exclude,
+		Exclude:          []string{p.flags.Destination},
 		IncludeSensitive: p.flags.IncludeSensitive,
 	})
 	if err != nil {

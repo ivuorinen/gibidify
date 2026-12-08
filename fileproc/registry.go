@@ -7,8 +7,6 @@ import (
 	"sync"
 )
 
-const minExtensionLength = 2
-
 var (
 	registry     *FileTypeRegistry
 	registryOnce sync.Once
@@ -40,13 +38,6 @@ func DefaultRegistry() *FileTypeRegistry {
 	})
 
 	return registry
-}
-
-// ResetRegistryForTesting resets the registry to its initial state.
-// This function should only be used in tests.
-func ResetRegistryForTesting() {
-	registryOnce = sync.Once{}
-	registry = nil
 }
 
 // normalizeExtension extracts and normalizes the file extension.

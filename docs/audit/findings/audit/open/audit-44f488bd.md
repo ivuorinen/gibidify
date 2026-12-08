@@ -44,7 +44,7 @@ Not applied: both options add more than they remove. go-git pulls a large module
 graph (go-billy and friends) for one package; vendoring copies third-party code
 into the repo to maintain. The behaviour the walker relies on is now pinned by
 tests instead — directory patterns via the trailing-slash form
-(TestProdWalkerPrunesGitignoredDirectories), file patterns and negation
-(TestProdWalkerWithIgnore) — so an upstream semantics problem or a replacement
+(TestCollectFilesPrunesGitignoredDirectories), file patterns and negation
+(TestCollectFilesWithIgnore) — so an upstream semantics problem or a replacement
 would be caught. Revisit if a gitignore pattern the project needs fails one of
 those tests.

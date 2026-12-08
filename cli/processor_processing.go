@@ -22,8 +22,7 @@ const channelBuffer = 64
 func (p *Processor) Process(ctx context.Context) error {
 	start := time.Now()
 
-	// Configure file type registry
-	p.configureFileTypes()
+	fileproc.ConfigureFromSettings()
 
 	// Print startup info with colors
 	p.ui.PrintHeader("🚀 Starting gibidify")
@@ -69,7 +68,7 @@ func (p *Processor) Process(ctx context.Context) error {
 func (p *Processor) processFiles(ctx context.Context, files []string) (*runStats, error) {
 	stats := &runStats{}
 
-	absRoot, err := shared.AbsolutePath(p.flags.SourceDir)
+	absRoot, err := filepath.Abs(p.flags.SourceDir)
 	if err != nil {
 		return stats, shared.WrapError(
 			err, shared.ErrorTypeFileSystem, shared.CodeFSPathResolution, "failed to resolve source path",

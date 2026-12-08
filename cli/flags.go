@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/ivuorinen/gibidify/config"
 	"github.com/ivuorinen/gibidify/shared"
@@ -29,32 +31,17 @@ type Flags struct {
 	IncludeSensitive bool
 }
 
-var (
-	flagsParsed bool
-	globalFlags *Flags
-)
-
-// ResetFlags resets the global flag parsing state for testing.
-// This function should only be used in tests to ensure proper isolation.
-// It deliberately leaves flag.CommandLine alone: ParseFlags uses its own
-// FlagSet, and replacing CommandLine drops the testing package's flags, which
-// panics under `go test -count=N`.
-func ResetFlags() {
-	flagsParsed = false
-	globalFlags = nil
-}
-
-// ParseFlags parses and validates CLI flags.
+// ParseFlags parses and validates the flags in os.Args. Each call parses
+// afresh: main calls it once, and a cached result only made tests reset it.
+// It uses its own FlagSet, so flag.CommandLine (which holds the testing
+// package's flags) is never touched.
 func ParseFlags() (*Flags, error) {
-	if flagsParsed {
-		return globalFlags, nil
-	}
-
 	flags := &Flags{}
 	fs := newFlagSet(flags)
 
 	if err := fs.Parse(os.Args[1:]); err != nil {
-		return nil, err
+		// Wrapped, flag.ErrHelp still matches errors.Is in main.
+		return nil, shared.WrapError(err, shared.ErrorTypeValidation, shared.CodeValidationArgument, "invalid flags")
 	}
 
 	if err := rejectArguments(fs); err != nil {
@@ -66,10 +53,12 @@ func ParseFlags() (*Flags, error) {
 		flags.LogLevel = string(shared.LogLevelInfo)
 	}
 
+	// Validation and the default destination's extension use the normalized
+	// format, the exact value StartWriter switches on.
+	flags.Format = strings.ToLower(strings.TrimSpace(flags.Format))
+
 	// --version is a terminal action that does not require source/destination validation.
 	if flags.ShowVersion {
-		flagsParsed = true
-		globalFlags = flags
 		return flags, nil
 	}
 
@@ -80,9 +69,6 @@ func ParseFlags() (*Flags, error) {
 	if err := flags.setDefaultDestination(); err != nil {
 		return nil, err
 	}
-
-	flagsParsed = true
-	globalFlags = flags
 
 	return flags, nil
 }
@@ -141,10 +127,13 @@ func isFlagSet(fs *flag.FlagSet, name string) bool {
 	return set
 }
 
-// validate validates the CLI flags.
+// validate validates the CLI flags. -concurrency is checked by main once the
+// config file, which can lower its ceiling, has been loaded.
 func (f *Flags) validate() error {
 	if f.SourceDir == "" {
-		return NewCLIMissingSourceError()
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation, shared.CodeValidationRequired, "source directory is required", "", nil,
+		)
 	}
 
 	// Validate source path for security
@@ -157,14 +146,15 @@ func (f *Flags) validate() error {
 		return fmt.Errorf("validating output format: %w", err)
 	}
 
-	// Validate concurrency
-	if err := config.ValidateConcurrency(f.Concurrency); err != nil {
-		return fmt.Errorf("validating concurrency: %w", err)
-	}
-
 	// Validate log level
 	if !shared.ValidateLogLevel(f.LogLevel) {
-		return fmt.Errorf("invalid log level: %s (must be: debug, info, warn, error)", f.LogLevel)
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation,
+			shared.CodeValidationArgument,
+			fmt.Sprintf("invalid log level: %s (must be: debug, info, warn, error)", f.LogLevel),
+			"",
+			map[string]any{"log_level": f.LogLevel},
+		)
 	}
 
 	return nil
@@ -173,9 +163,11 @@ func (f *Flags) validate() error {
 // setDefaultDestination sets the default destination if not provided.
 func (f *Flags) setDefaultDestination() error {
 	if f.Destination == "" {
-		absRoot, err := shared.AbsolutePath(f.SourceDir)
+		absRoot, err := filepath.Abs(f.SourceDir)
 		if err != nil {
-			return fmt.Errorf("getting absolute path: %w", err)
+			return shared.WrapError(
+				err, shared.ErrorTypeFileSystem, shared.CodeFSPathResolution, "cannot resolve source path",
+			).WithFilePath(f.SourceDir)
 		}
 		baseName := shared.BaseName(absRoot)
 		f.Destination = baseName + "." + f.Format

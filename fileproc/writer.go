@@ -3,7 +3,6 @@ package fileproc
 
 import (
 	"bufio"
-	"io"
 	"os"
 
 	"github.com/ivuorinen/gibidify/shared"
@@ -14,59 +13,26 @@ import (
 // (900k syscalls for a 22 MB tree).
 const outputBufferSize = 64 << 10
 
-// runFormatWriter drives a FormatWriter over every request on writeCh and
-// returns the first error from Start, WriteFile, Close or the final flush.
-//
-// After a failure it keeps draining writeCh without writing: producers block on
-// sends to writeCh, so returning early would deadlock every worker (a full disk
-// at Start hung the process indefinitely).
-func runFormatWriter(
-	outFile *os.File,
-	writeCh <-chan WriteRequest,
-	prefix, suffix string,
-	writerFactory func(io.Writer) FormatWriter,
-) error {
-	buffered := bufio.NewWriterSize(outFile, outputBufferSize)
-	writer := writerFactory(buffered)
-	err := writer.Start(prefix, suffix)
-
-	for req := range writeCh {
-		if err == nil {
-			err = writer.WriteFile(req)
-		}
-	}
-
-	if err == nil {
-		err = writer.Close()
-	}
-	if err == nil {
-		if flushErr := buffered.Flush(); flushErr != nil {
-			err = shared.WrapError(flushErr, shared.ErrorTypeIO, shared.CodeIOWrite, "failed to flush output")
-		}
-	}
-
-	return err
-}
-
 // StartWriter writes every request from writeCh to outFile in the given format
-// and returns once writeCh is closed. It returns the first write error; writeCh
-// is always drained, even after an error or for an unsupported format.
+// and returns once writeCh is closed. It returns the first error from Start,
+// WriteFile, Close or the final flush, unwrapped: the caller adds the
+// destination path and the one "failed to write output" message.
+//
+// writeCh is always drained, even after an error or for an unsupported format:
+// producers block on sends to writeCh, so returning early would deadlock every
+// worker (a full disk at Start hung the process indefinitely).
 func StartWriter(outFile *os.File, writeCh <-chan WriteRequest, format, prefix, suffix string) error {
+	buffered := bufio.NewWriterSize(outFile, outputBufferSize)
+
+	var writer FormatWriter
 	switch format {
 	case shared.FormatMarkdown:
-		return runFormatWriter(outFile, writeCh, prefix, suffix, func(w io.Writer) FormatWriter {
-			return NewMarkdownWriter(w)
-		})
+		writer = NewMarkdownWriter(buffered)
 	case shared.FormatJSON:
-		return runFormatWriter(outFile, writeCh, prefix, suffix, func(w io.Writer) FormatWriter {
-			return NewJSONWriter(w)
-		})
+		writer = NewJSONWriter(buffered)
 	case shared.FormatYAML:
-		return runFormatWriter(outFile, writeCh, prefix, suffix, func(w io.Writer) FormatWriter {
-			return NewYAMLWriter(w)
-		})
+		writer = NewYAMLWriter(buffered)
 	default:
-		// Drained for the same reason runFormatWriter drains after a failure.
 		for range writeCh {
 		}
 
@@ -78,4 +44,19 @@ func StartWriter(outFile *os.File, writeCh <-chan WriteRequest, format, prefix, 
 			map[string]any{"format": format},
 		)
 	}
+
+	err := writer.Start(prefix, suffix)
+	for req := range writeCh {
+		if err == nil {
+			err = writer.WriteFile(req)
+		}
+	}
+	if err == nil {
+		err = writer.Close()
+	}
+	if err == nil {
+		err = buffered.Flush()
+	}
+
+	return err
 }

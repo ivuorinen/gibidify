@@ -9,16 +9,11 @@ import (
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
-// parseArgs runs ParseFlags on args with fresh parse state, restoring os.Args
-// and the parse state when the test ends.
+// parseArgs runs ParseFlags on args, restoring os.Args when the test ends.
 func parseArgs(t *testing.T, args ...string) (*Flags, error) {
 	t.Helper()
 	origArgs := os.Args
-	t.Cleanup(func() {
-		os.Args = origArgs
-		resetFlagsState()
-	})
-	resetFlagsState()
+	t.Cleanup(func() { os.Args = origArgs })
 	setupCommandLineArgs(args)
 
 	return ParseFlags()
@@ -70,15 +65,15 @@ func TestParseFlagsRejectsInvalidInput(t *testing.T) {
 			redirectStderrToPipe(t)
 			got, err := parseArgs(t, tt.args...)
 			testutil.AssertErrorContains(t, err, tt.errContains, "ParseFlags")
-			if got != nil || flagsParsed {
-				t.Errorf("ParseFlags() = %+v, parsed = %v; want nil and unparsed after an error", got, flagsParsed)
+			if got != nil {
+				t.Errorf("ParseFlags() = %+v, want nil after an error", got)
 			}
 		})
 	}
 }
 
 // TestParseFlagsVersionSkipsValidation verifies -version parses without a
-// source and leaves the destination unset, and that the result is cached.
+// source and leaves the destination unset.
 func TestParseFlagsVersionSkipsValidation(t *testing.T) {
 	got, err := parseArgs(t, "-version")
 	testutil.AssertNoError(t, err, "ParseFlags")
@@ -87,12 +82,6 @@ func TestParseFlagsVersionSkipsValidation(t *testing.T) {
 	}
 	if got.SourceDir != "" || got.Destination != "" {
 		t.Errorf("SourceDir = %q, Destination = %q; want both empty", got.SourceDir, got.Destination)
-	}
-
-	again, err := ParseFlags()
-	testutil.AssertNoError(t, err, "second ParseFlags")
-	if again != got {
-		t.Error("second ParseFlags() did not return the cached flags")
 	}
 }
 
@@ -115,7 +104,8 @@ func TestFlagsSetDefaultDestinationErrors(t *testing.T) {
 	t.Run("relative source without working directory", func(t *testing.T) {
 		removedWorkingDir(t)
 		flags := &Flags{SourceDir: "src", Format: shared.FormatJSON}
-		testutil.AssertErrorContains(t, flags.setDefaultDestination(), "getting absolute path", "setDefaultDestination")
+		err := flags.setDefaultDestination()
+		testutil.AssertErrorContains(t, err, "cannot resolve source path", "setDefaultDestination")
 		if flags.Destination != "" {
 			t.Errorf("Destination = %q, want it left unset", flags.Destination)
 		}

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-
-	"github.com/ivuorinen/gibidify/shared"
 )
 
 // MarkdownWriter handles Markdown format output.
@@ -20,52 +18,37 @@ func NewMarkdownWriter(outFile io.Writer) *MarkdownWriter {
 	return &MarkdownWriter{outFile: outFile}
 }
 
-// Start writes the markdown header and stores the suffix for later use.
+// Start writes the markdown header and stores the suffix for Close, which
+// writes it after the last file.
 func (w *MarkdownWriter) Start(prefix, suffix string) error {
-	// Store suffix for use in Close method
 	w.suffix = suffix
 
-	if prefix != "" {
-		if _, err := fmt.Fprintf(w.outFile, "# %s\n\n", prefix); err != nil {
-			return shared.WrapError(err, shared.ErrorTypeIO, shared.CodeIOWrite, "failed to write prefix")
-		}
+	if prefix == "" {
+		return nil
 	}
+	_, err := fmt.Fprintf(w.outFile, "# %s\n\n", prefix)
 
-	return nil
+	return err
 }
 
 // WriteFile writes a file entry in Markdown format.
 func (w *MarkdownWriter) WriteFile(req WriteRequest) error {
-	return w.writeInline(req)
+	fence := codeFence(req.Content)
+	_, err := fmt.Fprintf(
+		w.outFile, "## File: `%s`\n%s%s\n%s\n%s\n\n", req.Path, fence, detectLanguage(req.Path), req.Content, fence,
+	)
+
+	return err
 }
 
 // Close writes the markdown footer using the suffix stored in Start.
 func (w *MarkdownWriter) Close() error {
-	if w.suffix != "" {
-		if _, err := fmt.Fprintf(w.outFile, "\n# %s\n", w.suffix); err != nil {
-			return shared.WrapError(err, shared.ErrorTypeIO, shared.CodeIOWrite, "failed to write suffix")
-		}
+	if w.suffix == "" {
+		return nil
 	}
+	_, err := fmt.Fprintf(w.outFile, "\n# %s\n", w.suffix)
 
-	return nil
-}
-
-// writeInline writes a file directly from content.
-func (w *MarkdownWriter) writeInline(req WriteRequest) error {
-	language := detectLanguage(req.Path)
-	fence := codeFence(req.Content)
-	formatted := fmt.Sprintf("## File: `%s`\n%s%s\n%s\n%s\n\n", req.Path, fence, language, req.Content, fence)
-
-	if _, err := io.WriteString(w.outFile, formatted); err != nil {
-		return shared.WrapError(
-			err,
-			shared.ErrorTypeIO,
-			shared.CodeIOWrite,
-			"failed to write inline content",
-		).WithFilePath(req.Path)
-	}
-
-	return nil
+	return err
 }
 
 // codeFence returns a backtick fence long enough that content cannot close it

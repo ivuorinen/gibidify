@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,44 +104,10 @@ func TestErrorFormatterFormatError(t *testing.T) {
 			},
 		},
 		{
-			name: "generic error with permission denied",
-			err:  errors.New("permission denied: access to /secret/file"),
-			expectedOutput: []string{
-				"✗ Error: permission denied: access to /secret/file",
-				testutil.TestSuggestionsWarning,
-				testutil.TestSuggestCheckPermissions,
-				"Try running with appropriate privileges",
-			},
-		},
-		{
-			name: "generic error with file not found",
-			err:  errors.New("no such file or directory"),
-			expectedOutput: []string{
-				"✗ Error: no such file or directory",
-				testutil.TestSuggestionsWarning,
-				"Verify the file/directory path is correct",
-				"Check if the file exists",
-			},
-		},
-		{
-			name: "generic error with undefined flag",
-			err:  errors.New("flag provided but not defined: -invalid"),
-			expectedOutput: []string{
-				"✗ Error: flag provided but not defined: -invalid",
-				testutil.TestSuggestionsWarning,
-				testutil.TestSuggestCheckArguments,
-				"Run with --help for usage information",
-			},
-		},
-		{
-			name: "unknown generic error",
-			err:  errors.New("some unknown error"),
-			expectedOutput: []string{
-				"✗ Error: some unknown error",
-				testutil.TestSuggestionsWarning,
-				testutil.TestSuggestCheckArguments,
-				"Run with --help for usage information",
-			},
+			// Without a type and code there is nothing to suggest.
+			name:           "plain error prints its message",
+			err:            errors.New("some unknown error"),
+			expectedOutput: []string{"✗ Error: some unknown error"},
 		},
 	}
 
@@ -170,6 +137,27 @@ func TestErrorFormatterFormatError(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestFormatErrorShowsCause verifies the error a StructuredError wraps is
+// printed, and that no cause line appears without one. Only the message was
+// printed, so "failed to write output" never said why (a full disk, a missing
+// permission).
+func TestFormatErrorShowsCause(t *testing.T) {
+	const want = "Cause: no space left on device"
+	ui, output := createTestUI()
+	NewErrorFormatter(ui).FormatError(shared.WrapError(
+		errors.New("no space left on device"), shared.ErrorTypeIO, shared.CodeIOWrite, "failed to write output",
+	))
+	if got := output.String(); !strings.Contains(got, want) {
+		t.Errorf(testutil.TestMsgOutputMissingSubstring, want, got)
+	}
+
+	ui, output = createTestUI()
+	NewErrorFormatter(ui).FormatError(&shared.StructuredError{Type: shared.ErrorTypeIO, Message: "failed"})
+	if got := output.String(); strings.Contains(got, "Cause:") {
+		t.Errorf("output has a cause line for an error without a cause:\n%s", got)
 	}
 }
 
@@ -378,26 +366,6 @@ func TestErrorFormatterProvideSuggestions(t *testing.T) {
 	}
 }
 
-func TestMissingSourceError(t *testing.T) {
-	err := NewCLIMissingSourceError()
-
-	if err == nil {
-		t.Error("NewCLIMissingSourceError() returned nil")
-
-		return
-	}
-
-	expectedMsg := "source directory is required"
-	if err.Error() != expectedMsg {
-		t.Errorf("MissingSourceError.Error() = %v, want %v", err.Error(), expectedMsg)
-	}
-
-	// Test type assertion
-	if _, ok := errors.AsType[*MissingSourceError](err); !ok {
-		t.Error("NewCLIMissingSourceError() did not return *MissingSourceError type")
-	}
-}
-
 func TestIsUserError(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -408,11 +376,6 @@ func TestIsUserError(t *testing.T) {
 			name:     "nil error",
 			err:      nil,
 			expected: false,
-		},
-		{
-			name:     "CLI missing source error",
-			err:      NewCLIMissingSourceError(),
-			expected: true,
 		},
 		{
 			name: "validation structured error",
@@ -443,28 +406,17 @@ func TestIsUserError(t *testing.T) {
 			expected: true,
 		},
 		{
-			name:     "generic error with flag keyword",
+			// Message text no longer classifies: every user-facing failure is
+			// a StructuredError, so a plain one is a bug whatever it says.
+			name:     "plain error mentioning a flag",
 			err:      errors.New("flag provided but not defined"),
-			expected: true,
+			expected: false,
 		},
 		{
-			name:     "generic error with usage keyword",
-			err:      errors.New("usage: command [options]"),
-			expected: true,
-		},
-		{
-			name:     "generic error with invalid argument",
-			err:      errors.New("invalid argument provided"),
-			expected: true,
-		},
-		{
-			name:     "generic error with file not found",
-			err:      errors.New("file not found"),
-			expected: true,
-		},
-		{
-			name:     "generic error with permission denied",
-			err:      errors.New("permission denied"),
+			name: "wrapped structured error",
+			err: fmt.Errorf("parsing flags: %w", &shared.StructuredError{
+				Type: shared.ErrorTypeValidation, Code: shared.CodeValidationRequired,
+			}),
 			expected: true,
 		},
 		{

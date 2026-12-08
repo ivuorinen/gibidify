@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-
-	"github.com/ivuorinen/gibidify/shared"
 )
 
 // JSONWriter handles JSON format output.
@@ -26,52 +24,31 @@ func NewJSONWriter(out io.Writer) *JSONWriter {
 // Start writes the prefix and suffix and opens the files array.
 func (w *JSONWriter) Start(prefix, suffix string) error {
 	header := `{"prefix":` + string(encodeJSON(prefix)) + `,"suffix":` + string(encodeJSON(suffix)) + `,"files":[`
-	if _, err := io.WriteString(w.out, header); err != nil {
-		return shared.WrapError(err, shared.ErrorTypeIO, shared.CodeIOWrite, "failed to write JSON start")
-	}
+	_, err := io.WriteString(w.out, header)
 
-	return nil
+	return err
 }
 
-// WriteFile writes a file entry in JSON format.
+// WriteFile writes a file entry in JSON format, preceded by the separator from
+// the previous entry.
 func (w *JSONWriter) WriteFile(req WriteRequest) error {
 	if !w.firstFile {
 		if _, err := io.WriteString(w.out, ","); err != nil {
-			return shared.WrapError(err, shared.ErrorTypeIO, shared.CodeIOWrite, "failed to write JSON separator")
+			return err
 		}
 	}
 	w.firstFile = false
+	entry := FileData{Path: req.Path, Content: req.Content, Language: detectLanguage(req.Path)}
+	_, err := w.out.Write(encodeJSON(entry))
 
-	return w.writeInline(req)
+	return err
 }
 
 // Close writes the JSON footer.
 func (w *JSONWriter) Close() error {
-	if _, err := io.WriteString(w.out, "]}"); err != nil {
-		return shared.WrapError(err, shared.ErrorTypeIO, shared.CodeIOWrite, "failed to write JSON end")
-	}
+	_, err := io.WriteString(w.out, "]}")
 
-	return nil
-}
-
-// writeInline writes a file directly as JSON.
-func (w *JSONWriter) writeInline(req WriteRequest) error {
-	encoded := encodeJSON(FileData{
-		Path:     req.Path,
-		Content:  req.Content,
-		Language: detectLanguage(req.Path),
-	})
-
-	if _, err := w.out.Write(encoded); err != nil {
-		return shared.WrapError(
-			err,
-			shared.ErrorTypeIO,
-			shared.CodeIOWrite,
-			"failed to write JSON file",
-		).WithFilePath(req.Path)
-	}
-
-	return nil
+	return err
 }
 
 // encodeJSON encodes v without HTML escaping. json.Marshal rewrites every <, >

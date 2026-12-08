@@ -149,15 +149,6 @@ const (
 	FileProcessingMsgSizeExceeds = "file size (%d bytes) exceeds limit (%d bytes)"
 )
 
-// ============================================================================
-// STRING LITERAL VALUES
-// ============================================================================
-
-const (
-	// LiteralTrue is the string literal "true" used in env comparisons.
-	LiteralTrue = "true"
-)
-
 // Log Level Constants
 const (
 	// LogLevelDebug logs all messages including debug information.

@@ -1,11 +1,7 @@
 // Package config handles application configuration management.
 package config
 
-import (
-	"strings"
-
-	"github.com/ivuorinen/gibidify/shared"
-)
+import "github.com/ivuorinen/gibidify/shared"
 
 // FileSizeLimit returns the file size limit from configuration.
 // Default: ConfigFileSizeLimitDefault (5MB).
@@ -23,18 +19,6 @@ func IgnoredDirectories() []string {
 // Returns 0 if not set (caller should determine appropriate default).
 func MaxConcurrency() int {
 	return GetInt(shared.ConfigKeyMaxConcurrency)
-}
-
-// IsValidFormat checks if the given format is valid.
-func IsValidFormat(format string) bool {
-	format = strings.ToLower(strings.TrimSpace(format))
-	supportedFormats := map[string]bool{
-		shared.FormatJSON:     true,
-		shared.FormatYAML:     true,
-		shared.FormatMarkdown: true,
-	}
-
-	return supportedFormats[format]
 }
 
 // FileTypesEnabled returns whether file types are enabled.

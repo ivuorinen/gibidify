@@ -8,29 +8,16 @@ import (
 	"github.com/ivuorinen/gibidify/shared"
 )
 
-// ProdWalker is a directory walker that respects .gitignore and .ignore files,
-// configuration-defined ignore directories, and ignores binary, image and
-// credential files by default.
-type ProdWalker struct {
-	filter *FileFilter
-}
-
-// NewProdWalker creates a new production walker with current configuration.
-// opts.Exclude lists absolute paths never returned, such as the output file:
-// when the destination lies inside the source tree, the previous run's output
-// would otherwise be ingested as input.
-func NewProdWalker(opts WalkOptions) *ProdWalker {
-	return &ProdWalker{
-		filter: NewFileFilter(opts),
-	}
-}
-
-// Walk scans the given root directory recursively and returns a slice of file paths
-// that are not ignored based on .gitignore/.ignore files, the configuration, or the default binary/image filter.
-func (w *ProdWalker) Walk(root string) ([]string, error) {
-	absRoot, err := shared.AbsolutePath(root)
+// CollectFiles returns the files under root that survive .gitignore and .ignore
+// rules, ignoreDirectories, the binary/image filter, the size limit and the
+// credential rules, and how many files it left out for size or as credential
+// files (each also logged at Warn). opts.Exclude lists paths never returned,
+// such as the output file: when the destination lies inside the source tree,
+// the previous run's output would otherwise be ingested as input.
+func CollectFiles(root string, opts WalkOptions) ([]string, int, error) {
+	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		return nil, shared.WrapError(
+		return nil, 0, shared.WrapError(
 			err,
 			shared.ErrorTypeFileSystem,
 			shared.CodeFSPathResolution,
@@ -38,13 +25,10 @@ func (w *ProdWalker) Walk(root string) ([]string, error) {
 		).WithFilePath(root)
 	}
 
-	return w.walkDir(absRoot, []ignoreRule{})
-}
+	f := NewFileFilter(opts)
+	files, err := f.walkDir(absRoot, nil)
 
-// Skipped returns how many files the walk left out for exceeding the size limit
-// or as credential files. Each one was also logged at Warn.
-func (w *ProdWalker) Skipped() int {
-	return w.filter.skipped
+	return files, f.skipped, err
 }
 
 // walkDir recursively walks the directory tree starting at currentDir.
@@ -58,7 +42,7 @@ func (w *ProdWalker) Skipped() int {
 // root-owned cache directory must not make the whole tree unusable, and a
 // directory whose ignore file cannot be applied must not be collected as if it
 // had none.
-func (w *ProdWalker) walkDir(currentDir string, parentRules []ignoreRule) ([]string, error) {
+func (f *FileFilter) walkDir(currentDir string, parentRules []ignoreRule) ([]string, error) {
 	var results []string
 
 	entries, err := os.ReadDir(currentDir)
@@ -79,7 +63,7 @@ func (w *ProdWalker) walkDir(currentDir string, parentRules []ignoreRule) ([]str
 	for _, entry := range entries {
 		fullPath := filepath.Join(currentDir, entry.Name())
 
-		if w.filter.shouldSkipEntry(entry, fullPath, rules) {
+		if f.shouldSkipEntry(entry, fullPath, rules) {
 			continue
 		}
 
@@ -89,7 +73,7 @@ func (w *ProdWalker) walkDir(currentDir string, parentRules []ignoreRule) ([]str
 			continue
 		}
 
-		subFiles, err := w.walkDir(fullPath, rules)
+		subFiles, err := f.walkDir(fullPath, rules)
 		if err != nil {
 			shared.GetLogger().Warnf("Skipping unreadable directory %s: %v", fullPath, err)
 

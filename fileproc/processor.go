@@ -39,17 +39,13 @@ type FileProcessor struct {
 	sizeLimit int64
 }
 
-// NewFileProcessor creates a new file processor.
+// NewFileProcessor creates a file processor for files under rootPath. It holds
+// no mutable state, so the workers of one run share a single instance.
 func NewFileProcessor(rootPath string) *FileProcessor {
 	return &FileProcessor{
 		rootPath:  rootPath,
 		sizeLimit: config.FileSizeLimit(),
 	}
-}
-
-// ProcessFileContext processes a file, honoring context cancellation.
-func ProcessFileContext(ctx context.Context, filePath string, outCh chan<- WriteRequest, rootPath string) error {
-	return NewFileProcessor(rootPath).ProcessWithContext(ctx, filePath, outCh)
 }
 
 // ProcessWithContext handles file processing with context cancellation.
@@ -60,8 +56,8 @@ func ProcessFileContext(ctx context.Context, filePath string, outCh chan<- Write
 // Errors are returned, not logged: the caller owns reporting so each failure
 // is logged once.
 func (p *FileProcessor) ProcessWithContext(ctx context.Context, filePath string, outCh chan<- WriteRequest) error {
-	if err := shared.CheckContextCancellation(ctx, "file validation"); err != nil {
-		return fmt.Errorf("context check during file validation: %w", err)
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("file processing canceled: %w", err)
 	}
 
 	f, err := openNoFollow(filePath)
@@ -78,7 +74,7 @@ func (p *FileProcessor) ProcessWithContext(ctx context.Context, filePath string,
 	}
 	defer func() {
 		if cerr := f.Close(); cerr != nil {
-			shared.LogErrorf(cerr, "Failed to close file %s", filePath)
+			shared.LogError("Failed to close file %s", cerr, filePath)
 		}
 	}()
 
@@ -131,15 +127,18 @@ func (p *FileProcessor) getRelativePath(filePath string) string {
 	return relPath
 }
 
-// processInMemoryWithContext loads the entire file into memory with context awareness.
+// processInMemoryWithContext loads the entire file into memory and sends it on
+// outCh. ctx is checked before the read, not only in the final select: when
+// both the send and ctx.Done() are ready, select picks either, so a canceled
+// run could still emit output.
 func (p *FileProcessor) processInMemoryWithContext(
 	ctx context.Context,
 	f *os.File,
 	filePath, relPath string,
 	outCh chan<- WriteRequest,
 ) error {
-	if err := shared.CheckContextCancellation(ctx, "file read"); err != nil {
-		return fmt.Errorf("context check before read: %w", err)
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("file processing canceled before read: %w", err)
 	}
 
 	content, err := p.readCapped(f, filePath)
@@ -178,7 +177,9 @@ func (p *FileProcessor) readCapped(f *os.File, filePath string) ([]byte, error) 
 	// Read up to sizeLimit+1 so an over-limit file is detectable.
 	content, err := io.ReadAll(io.LimitReader(f, p.sizeLimit+1))
 	if err != nil {
-		return nil, p.wrapReadError(err, filePath)
+		return nil, shared.WrapError(
+			err, shared.ErrorTypeProcessing, shared.CodeProcessingFileRead, "failed to read file",
+		).WithFilePath(filePath)
 	}
 	if int64(len(content)) > p.sizeLimit {
 		return nil, shared.NewStructuredError(
@@ -191,14 +192,4 @@ func (p *FileProcessor) readCapped(f *os.File, filePath string) ([]byte, error) 
 	}
 
 	return content, nil
-}
-
-// wrapReadError wraps a file-read failure in a structured error.
-func (p *FileProcessor) wrapReadError(err error, filePath string) error {
-	return shared.WrapError(
-		err,
-		shared.ErrorTypeProcessing,
-		shared.CodeProcessingFileRead,
-		"failed to read file",
-	).WithFilePath(filePath)
 }

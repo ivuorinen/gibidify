@@ -68,7 +68,8 @@ backend). Default level `warn`, set via `--log-level` flag
 context
 **File reading**: Files are buffered whole, capped at `fileSizeLimit`
 (`fileproc/processor.go`); there is no streaming path
-**Context**: Use `shared.CheckContextCancellation` for standardized cancellation
+**Context**: Check `ctx.Err()` before starting work; `select` on `ctx.Done()`
+around channel sends
 **Testing**: Use `testutil.*` helpers for directory setup, error assertions
 **Validation**: Centralized in `config/validation.go` with structured error
 collection

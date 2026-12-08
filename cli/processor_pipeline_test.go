@@ -16,6 +16,13 @@ import (
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
+// outputData is the document every format writer produces, decoded in tests.
+type outputData struct {
+	Prefix string              `json:"prefix,omitempty" yaml:"prefix,omitempty"`
+	Suffix string              `json:"suffix,omitempty" yaml:"suffix,omitempty"`
+	Files  []fileproc.FileData `json:"files"            yaml:"files"`
+}
+
 // pipelineFlags returns quiet JSON flags for src and dest.
 func pipelineFlags(src, dest string, concurrency int) *Flags {
 	return &Flags{
@@ -48,7 +55,7 @@ func runWithTimeout(t *testing.T, flags *Flags) error {
 func outputPaths(t *testing.T, path string) []string {
 	t.Helper()
 	data := testutil.ReadFile(t, path)
-	var out fileproc.OutputData
+	var out outputData
 	if err := json.Unmarshal(data, &out); err != nil {
 		t.Fatalf("parse output: %v\n%s", err, data)
 	}

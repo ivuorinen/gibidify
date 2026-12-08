@@ -110,104 +110,12 @@ func TestLogError(t *testing.T) {
 	}
 }
 
-func TestLogErrorf(t *testing.T) {
-	tests := []struct {
-		name      string
-		err       error
-		format    string
-		args      []any
-		wantLog   string
-		wantEmpty bool
-	}{
-		{
-			name:      "nil error should not log",
-			err:       nil,
-			format:    "operation %s failed",
-			args:      []any{"test"},
-			wantEmpty: true,
-		},
-		{
-			name:    "basic formatted error",
-			err:     errors.New("not found"),
-			format:  "file %s not found",
-			args:    []any{"config.yaml"},
-			wantLog: "file config.yaml not found: not found",
-		},
-		{
-			name:    "multiple format arguments",
-			err:     errors.New("invalid range"),
-			format:  "value %d is not between %d and %d",
-			args:    []any{150, 0, 100},
-			wantLog: "value 150 is not between 0 and 100: invalid range",
-		},
-		{
-			name:    "no format arguments",
-			err:     errors.New("generic error"),
-			format:  "operation failed",
-			args:    nil,
-			wantLog: "operation failed: generic error",
-		},
-		{
-			name:    "format with different types",
-			err:     errors.New("type mismatch"),
-			format:  "expected %s but got %d",
-			args:    []any{"string", 42},
-			wantLog: "expected string but got 42: type mismatch",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				output := captureLogOutput(
-					func() {
-						LogErrorf(tt.err, tt.format, tt.args...)
-					},
-				)
-
-				if tt.wantEmpty {
-					if output != "" {
-						t.Errorf("LogErrorf() logged output when error was nil: %q", output)
-					}
-
-					return
-				}
-
-				if !strings.Contains(output, tt.wantLog) {
-					t.Errorf("LogErrorf() output = %q, want to contain %q", output, tt.wantLog)
-				}
-
-				// Verify it's logged at ERROR level
-				if !strings.Contains(output, "level=error") {
-					t.Errorf("LogErrorf() should log at ERROR level, got: %q", output)
-				}
-			},
-		)
-	}
-}
-
 func TestLogErrorConcurrency(_ *testing.T) {
 	// Test that LogError is safe for concurrent use
 	done := make(chan bool)
 	for i := range 10 {
 		go func(n int) {
 			LogError("concurrent operation", fmt.Errorf("error %d", n))
-			done <- true
-		}(i)
-	}
-
-	// Wait for all goroutines to complete
-	for range 10 {
-		<-done
-	}
-}
-
-func TestLogErrorfConcurrency(_ *testing.T) {
-	// Test that LogErrorf is safe for concurrent use
-	done := make(chan bool)
-	for i := range 10 {
-		go func(n int) {
-			LogErrorf(fmt.Errorf("error %d", n), "concurrent operation %d", n)
 			done <- true
 		}(i)
 	}
@@ -228,19 +136,6 @@ func BenchmarkLogError(b *testing.B) {
 
 	for b.Loop() {
 		LogError("benchmark operation", err)
-	}
-}
-
-// BenchmarkLogErrorf benchmarks the LogErrorf function.
-func BenchmarkLogErrorf(b *testing.B) {
-	err := errors.New("benchmark error")
-	// Disable output during benchmark
-	logger := GetLogger()
-	logger.SetOutput(io.Discard)
-	defer logger.SetOutput(io.Discard)
-
-	for i := 0; b.Loop(); i++ {
-		LogErrorf(err, "benchmark operation %d", i)
 	}
 }
 

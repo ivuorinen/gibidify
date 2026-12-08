@@ -46,10 +46,6 @@ const (
 	TestErrTestErrorMsg = "test error"
 	// TestExtensionCustom is a custom extension for testing.
 	TestExtensionCustom = ".custom"
-	// TestExtensionSpecial is a special extension for testing.
-	TestExtensionSpecial = ".SPECIAL"
-	// TestExtensionValid is a valid extension for testing custom extensions.
-	TestExtensionValid = ".valid"
 	// TestFile1 is a common test filename.
 	TestFile1 = "file1.txt"
 	// TestFile2 is a common test filename.
@@ -76,8 +72,6 @@ const (
 	TestFilePNG = "test.png"
 	// TestFilePermission is the default file permission for test files.
 	TestFilePermission = 0o600
-	// TestFilePy is a Python test file name.
-	TestFilePy = "test.py"
 	// TestFileReadmeMD is a README.md test file name.
 	TestFileReadmeMD = "README.md"
 	// TestFileScriptPy is a Python script test file name.
@@ -86,10 +80,6 @@ const (
 	TestFileSharedGo = "shared.go"
 	// TestFileTXT is a common test file name.
 	TestFileTXT = "test.txt"
-	// TestFileValid is a test file with .valid extension.
-	TestFileValid = "test.valid"
-	// TestFileWebP is a WebP test file name.
-	TestFileWebP = "test.webp"
 	// TestFmtDirectoryShouldExist is format string for directory existence assertions.
 	TestFmtDirectoryShouldExist = "Directory %s should exist: %v"
 	// TestFmtExpectedContent is format string for content assertions.
@@ -108,8 +98,6 @@ const (
 	TestMsgErrorShouldContain = "Error should contain %q, got: %v"
 	// TestMsgExpectedError is used when an error was expected but none occurred.
 	TestMsgExpectedError = "Expected error but got none"
-	// TestMsgExpectedExtensionWithoutDot is error message for extension validation.
-	TestMsgExpectedExtensionWithoutDot = "Expected extension without dot to not work"
 	// TestMsgFailedToCloseFile is used for file close failures.
 	TestMsgFailedToCloseFile = "Failed to close temp file: %v"
 	// TestMsgFailedToCreateFile is used for file creation failures.
@@ -144,8 +132,6 @@ const (
 	TestSharedGoContent = "package main\n\nfunc Helper() {}"
 	// TestSourcePath is a common test source directory path.
 	TestSourcePath = "/test/source"
-	// TestSuggestCheckArguments suggests checking command line arguments.
-	TestSuggestCheckArguments = "Check your command line arguments"
 	// TestSuggestCheckExists suggests checking if path exists.
 	TestSuggestCheckExists = "Check if the path exists:"
 	// TestSuggestCheckFileExists suggests checking if file/directory exists.
