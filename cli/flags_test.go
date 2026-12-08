@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -474,13 +475,7 @@ func setupCommandLineArgs(args []string) {
 
 // containsFlag checks if a flag is present in the arguments.
 func containsFlag(args []string, flagName string) bool {
-	for _, arg := range args {
-		if arg == flagName {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(args, flagName)
 }
 
 // verifyFlags compares two Flags structs for testing.

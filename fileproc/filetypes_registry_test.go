@@ -168,7 +168,7 @@ func TestFileTypeRegistryDefaultRegistryConsistency(t *testing.T) {
 	}
 
 	// Test that multiple calls return consistent results
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if !registry.IsImage(testutil.TestFileJPG) {
 			t.Errorf("Iteration %d: Expected .jpg to be recognized as image", i)
 		}

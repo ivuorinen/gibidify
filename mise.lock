@@ -214,6 +214,11 @@ version = "1.17.1"
 backend = "go:github.com/mgechev/revive"
 specifiers = ["v1.17.1"]
 
+[[tools."go:github.com/rillig/gobco"]]
+version = "1.3.3"
+backend = "go:github.com/rillig/gobco"
+specifiers = ["v1.3.3"]
+
 [[tools."go:github.com/securego/gosec/v2/cmd/gosec"]]
 version = "2.30.0"
 backend = "go:github.com/securego/gosec/v2/cmd/gosec"

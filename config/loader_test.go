@@ -232,3 +232,64 @@ func TestLoadConfigIgnoresRelativeXDG(t *testing.T) {
 		t.Errorf("fileSizeLimit = %d, want 4096 from $HOME/.config", got)
 	}
 }
+
+// TestLoadConfigUsesHomeWithoutXDG verifies that with XDG_CONFIG_HOME unset the
+// config comes from $HOME/.config, without the warning meant for a relative
+// XDG_CONFIG_HOME.
+func TestLoadConfigUsesHomeWithoutXDG(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", shared.AppName)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	testutil.CreateTestFile(t, dir, "config.yaml", []byte("fileSizeLimit: 4096\n"))
+	t.Cleanup(config.Reset)
+
+	var err error
+	out := captureWarnings(t, func() {
+		config.Reset()
+		err = config.LoadConfig()
+	})
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+
+	if out != "" {
+		t.Errorf("unexpected warnings: %q", out)
+	}
+	if got := config.FileSizeLimit(); got != 4096 {
+		t.Errorf("fileSizeLimit = %d, want 4096 from $HOME/.config", got)
+	}
+}
+
+// TestLoadConfigWithoutHomeUsesDefaults verifies that with neither
+// XDG_CONFIG_HOME nor a home directory there is nowhere to search: the
+// defaults apply, and a .config/gibidify/config.yaml under the current
+// directory is not read in place of the missing home.
+func TestLoadConfigWithoutHomeUsesDefaults(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "") // os.UserHomeDir reads this on Windows
+	cwd := t.TempDir()
+	dir := filepath.Join(cwd, ".config", shared.AppName)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	testutil.CreateTestFile(t, dir, "config.yaml", []byte("fileSizeLimit: 4096\n"))
+	t.Chdir(cwd)
+	t.Cleanup(config.Reset)
+
+	config.Reset()
+	if err := config.LoadConfig(); err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+
+	if used := config.FileUsed(); used != "" {
+		t.Errorf("config file %q was loaded, want none", used)
+	}
+	if got := config.FileSizeLimit(); got != shared.ConfigFileSizeLimitDefault {
+		t.Errorf("fileSizeLimit = %d, want the default %d", got, shared.ConfigFileSizeLimitDefault)
+	}
+}

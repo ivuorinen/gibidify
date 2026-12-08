@@ -828,8 +828,7 @@ func BenchmarkProcessorNewProcessor(b *testing.B) {
 		Destination: testutil.TestOutputMarkdown,
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		processor := NewProcessor(flags)
 		_ = processor
 	}
@@ -891,7 +890,7 @@ func BenchmarkProcessorProcess(b *testing.B) {
 	tempDir := b.TempDir()
 
 	// Create a representative set of test files
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		filePath := filepath.Join(tempDir, fmt.Sprintf("file%d.go", i))
 		content := fmt.Sprintf("package main\n\nfunc fn%d() {}\n", i)
 		if err := os.WriteFile(filePath, []byte(content), testutil.TestFilePermission); err != nil {
@@ -901,8 +900,7 @@ func BenchmarkProcessorProcess(b *testing.B) {
 
 	outputDir := b.TempDir()
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		flags := &Flags{
 			SourceDir:   tempDir,
 			Format:      "markdown",

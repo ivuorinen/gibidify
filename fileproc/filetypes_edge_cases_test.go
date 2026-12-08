@@ -80,8 +80,7 @@ func BenchmarkFileTypeRegistryIsImage(b *testing.B) {
 	registry := DefaultRegistry()
 	filename := testutil.TestFilePNG
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = registry.IsImage(filename)
 	}
 }
@@ -90,8 +89,7 @@ func BenchmarkFileTypeRegistryIsBinary(b *testing.B) {
 	registry := DefaultRegistry()
 	filename := testutil.TestFileEXE
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = registry.IsBinary(filename)
 	}
 }
@@ -100,8 +98,7 @@ func BenchmarkFileTypeRegistryLanguage(b *testing.B) {
 	registry := DefaultRegistry()
 	filename := testutil.TestFileGo
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = registry.Language(filename)
 	}
 }
@@ -109,8 +106,7 @@ func BenchmarkFileTypeRegistryLanguage(b *testing.B) {
 func BenchmarkFileTypeRegistryGlobalFunctions(b *testing.B) {
 	filename := testutil.TestFileGo
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = DefaultRegistry().IsImage(filename)
 		_ = DefaultRegistry().IsBinary(filename)
 		_ = DefaultRegistry().Language(filename)

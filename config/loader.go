@@ -60,16 +60,7 @@ func LoadConfig() error {
 		logger.Warnf("Unknown configuration key %s in %s is ignored", key, FileUsed())
 	}
 
-	if err := ValidateConfig(); err != nil {
-		var structErr *shared.StructuredError
-		if errors.As(err, &structErr) {
-			return structErr.WithFilePath(FileUsed())
-		}
-
-		return err
-	}
-
-	return nil
+	return ValidateConfig()
 }
 
 // SetDefaultConfig sets default configuration values.

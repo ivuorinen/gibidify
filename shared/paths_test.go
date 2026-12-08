@@ -371,8 +371,7 @@ func TestAbsolutePathErrorFormatting(t *testing.T) {
 
 // BenchmarkAbsolutePath benchmarks the AbsolutePath function.
 func BenchmarkAbsolutePath(b *testing.B) {
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = AbsolutePath("test/path/file.go") // Benchmark test, result not needed
 	}
 }
@@ -384,16 +383,14 @@ func BenchmarkAbsolutePathAbs(b *testing.B) {
 		absPath = "C:\\Users\\test\\file.go"
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = AbsolutePath(absPath) // Benchmark test, result not needed
 	}
 }
 
 // BenchmarkAbsolutePathCurrent benchmarks with current directory.
 func BenchmarkAbsolutePathCurrent(b *testing.B) {
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_, _ = AbsolutePath(".") // Benchmark test, result not needed
 	}
 }
@@ -680,8 +677,7 @@ func BenchmarkValidateSourcePath(b *testing.B) {
 		b.Fatalf(TestMsgFailedToCreateTestDir, err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = ValidateSourcePath(validDir) // benchmark test
 	}
 }
@@ -690,8 +686,7 @@ func BenchmarkValidateDestinationPath(b *testing.B) {
 	tmpDir := b.TempDir()
 	validDest := filepath.Join(tmpDir, TestFileOutputTXT)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = ValidateDestinationPath(validDest) // benchmark test
 	}
 }
@@ -699,8 +694,7 @@ func BenchmarkValidateDestinationPath(b *testing.B) {
 func BenchmarkBaseName(b *testing.B) {
 	path := "/very/long/path/to/some/deeply/nested/file.txt"
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = BaseName(path)
 	}
 }

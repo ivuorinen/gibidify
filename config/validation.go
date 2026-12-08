@@ -9,34 +9,23 @@ import (
 	"github.com/ivuorinen/gibidify/shared"
 )
 
-// Value kinds a configuration key can require. Each value carries its article
-// so it reads correctly in "<key> must be <kind>".
-const (
-	kindInteger = "an integer"
-	kindBoolean = "a boolean"
-	kindList    = "a list"
-	kindMap     = "a map"
-)
-
-// keyKinds maps each known key to the YAML shape it must have. The getters
-// return a zero value for a mistyped key (`enabled: "true"` read as false), so
-// a wrong type is rejected here instead of being silently coerced.
-var keyKinds = map[string]string{
-	shared.ConfigKeyFileSizeLimit:                     kindInteger,
-	shared.ConfigKeyMaxConcurrency:                    kindInteger,
-	shared.ConfigKeyIgnoreDirectories:                 kindList,
-	shared.ConfigKeyFileTypesEnabled:                  kindBoolean,
-	shared.ConfigKeyFileTypesCustomImageExtensions:    kindList,
-	shared.ConfigKeyFileTypesCustomBinaryExtensions:   kindList,
-	shared.ConfigKeyFileTypesCustomLanguages:          kindMap,
-	shared.ConfigKeyFileTypesDisabledImageExtensions:  kindList,
-	shared.ConfigKeyFileTypesDisabledBinaryExtensions: kindList,
-	shared.ConfigKeyFileTypesDisabledLanguageExts:     kindList,
-	shared.ConfigKeyResourceLimitsMaxFiles:            kindInteger,
-	shared.ConfigKeyResourceLimitsMaxTotalSize:        kindInteger,
+// valueKind is a YAML shape a configuration value can be required to have.
+// name carries its article so it reads correctly in "<key> must be <name>".
+type valueKind struct {
+	name    string
+	matches func(v any) bool
 }
 
-// ValidateConfig validates the loaded configuration.
+// The value kinds knownKeys uses.
+var (
+	kindInteger = valueKind{"an integer", isInteger}
+	kindBoolean = valueKind{"a boolean", isBoolean}
+	kindList    = valueKind{"a list", isList}
+	kindMap     = valueKind{"a map", isMap}
+)
+
+// ValidateConfig validates the loaded configuration. A failure is a
+// *shared.StructuredError naming the config file in use, if any.
 func ValidateConfig() error {
 	// Type errors first: the range checks below would otherwise report a
 	// mistyped value as its zero value ("fileSizeLimit (0) is below minimum").
@@ -52,7 +41,7 @@ func ValidateConfig() error {
 			shared.ErrorTypeConfiguration,
 			shared.CodeConfigValidation,
 			"configuration validation failed: "+strings.Join(validationErrors, "; "),
-			"",
+			FileUsed(),
 			map[string]any{"validation_errors": validationErrors},
 		)
 	}
@@ -65,50 +54,54 @@ func validateTypes() []string {
 	var validationErrors []string
 
 	for _, key := range knownKeys {
-		v, ok := getNested(cfg.values, key)
+		v, ok := getNested(cfg.values, key.name)
 		if !ok {
 			continue
 		}
-		if want := keyKinds[key]; !hasKind(v, want) {
-			validationErrors = append(validationErrors, fmt.Sprintf("%s must be %s (got %T)", key, want, v))
+		if !key.kind.matches(v) {
+			validationErrors = append(validationErrors,
+				fmt.Sprintf("%s must be %s (got %T)", key.name, key.kind.name, v))
 		}
 	}
 
 	return validationErrors
 }
 
-// hasKind reports whether v has the given kind. Whole floats count as integers
-// because YAML decodes forms like 1e9 as float64.
-func hasKind(v any, kind string) bool {
-	switch kind {
-	case kindInteger:
-		return isInteger(v)
-	case kindBoolean:
-		_, ok := v.(bool)
-
-		return ok
-	case kindList:
-		_, isAnyList := v.([]any)
-		_, isStringList := v.([]string)
-
-		return isAnyList || isStringList
-	case kindMap:
-		_, isAnyMap := v.(map[string]any)
-		_, isStringMap := v.(map[string]string)
-
-		return isAnyMap || isStringMap
-	default:
-		return false
-	}
-}
-
-// isInteger reports whether v is an integer or a whole float.
+// isInteger reports whether v is an integer or a whole float. Whole floats
+// count because YAML decodes forms like 1e9 as float64.
 func isInteger(v any) bool {
 	switch n := v.(type) {
 	case int, int64:
 		return true
 	case float64:
 		return n == math.Trunc(n)
+	default:
+		return false
+	}
+}
+
+// isBoolean reports whether v is a bool.
+func isBoolean(v any) bool {
+	_, ok := v.(bool)
+
+	return ok
+}
+
+// isList reports whether v is a list, as decoded from YAML or set in code.
+func isList(v any) bool {
+	switch v.(type) {
+	case []any, []string:
+		return true
+	default:
+		return false
+	}
+}
+
+// isMap reports whether v is a map, as decoded from YAML or set in code.
+func isMap(v any) bool {
+	switch v.(type) {
+	case map[string]any, map[string]string:
+		return true
 	default:
 		return false
 	}

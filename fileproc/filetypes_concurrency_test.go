@@ -21,7 +21,7 @@ func TestFileTypeRegistryConcurrentReads(t *testing.T) {
 	var wg sync.WaitGroup
 	errChan := make(chan error, numGoroutines)
 
-	for i := 0; i < numGoroutines; i++ {
+	for range numGoroutines {
 		wg.Go(func() {
 			if err := performConcurrentReads(); err != nil {
 				errChan <- err
@@ -48,7 +48,7 @@ func TestFileTypeRegistryConcurrentRegistryAccess(t *testing.T) {
 	registries := make([]*FileTypeRegistry, numGoroutines)
 	var wg sync.WaitGroup
 
-	for i := 0; i < numGoroutines; i++ {
+	for i := range numGoroutines {
 		idx := i // capture for closure
 		wg.Go(func() {
 			registries[idx] = DefaultRegistry()
@@ -64,7 +64,7 @@ func TestFileTypeRegistryConcurrentRegistryAccess(t *testing.T) {
 func performConcurrentReads() error {
 	registry := DefaultRegistry()
 
-	for j := 0; j < numOperationsPerGoroutine; j++ {
+	for range numOperationsPerGoroutine {
 		// Test various file detection operations with expected results
 		if !registry.IsImage(testutil.TestFilePNG) {
 			return errors.New("expected .png to be detected as image")
@@ -137,7 +137,7 @@ func BenchmarkConcurrentRegistryAccess(b *testing.B) {
 func BenchmarkConcurrentModifications(b *testing.B) {
 	for b.Loop() {
 		registry := createConcurrencyTestRegistry()
-		for i := 0; i < 10; i++ {
+		for i := range 10 {
 			extSuffix := fmt.Sprintf("_bench_%d", i)
 			registry.AddImageExtension(".img" + extSuffix)
 			registry.AddBinaryExtension(".bin" + extSuffix)

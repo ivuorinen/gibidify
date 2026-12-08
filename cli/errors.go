@@ -272,8 +272,7 @@ func IsUserError(err error) bool {
 	}
 
 	// Check for specific user error types
-	var cliErr *MissingSourceError
-	if errors.As(err, &cliErr) {
+	if _, ok := errors.AsType[*MissingSourceError](err); ok {
 		return true
 	}
 

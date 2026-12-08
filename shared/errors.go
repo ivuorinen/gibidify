@@ -104,7 +104,6 @@ const (
 	// CodeProcessingFileRead Processing Error Codes.
 	CodeProcessingFileRead   = "FILE_READ"
 	CodeProcessingCollection = "COLLECTION"
-	CodeProcessingEncode     = "ENCODE"
 
 	// CodeConfigValidation Configuration Error Codes.
 	CodeConfigValidation = "VALIDATION"

@@ -1,7 +1,7 @@
 # gibidify Makefile
 
 .PHONY: help all build install
-.PHONY: test test-verbose test-coverage
+.PHONY: test test-verbose test-coverage test-branch-coverage
 .PHONY: fmt fmt-check lint lint-go lint-static lint-sec lint-yaml lint-yamllint lint-actions lint-make lint-md lint-shell lint-docker lint-sast
 .PHONY: ci
 .PHONY: security security-full vuln-check gosec-sarif vuln-sarif
@@ -48,6 +48,12 @@ test-verbose: ## Run tests with verbose output
 test-coverage: ## Run tests with coverage profile + HTML report
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 	go tool cover -html=coverage.out -o coverage.html
+
+# gobco checks one package per run and lists every branch the tests never take.
+test-branch-coverage: ## Report branch coverage per package (gobco)
+	@for pkg in $$(go list -f '{{.Dir}}' ./...); do \
+		$(MISE) gobco -branch "$$pkg" || exit 1; \
+	done
 
 # Format / lint --------------------------------------------------------------
 

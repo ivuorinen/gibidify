@@ -62,6 +62,14 @@ var validationBoundaryCases = []struct {
 		"string rejected as integer", map[string]any{shared.ConfigKeyFileSizeLimit: "5MB"},
 		shared.ConfigKeyFileSizeLimit + " must be an integer (got string)",
 	},
+	{
+		"string rejected as list", map[string]any{shared.ConfigKeyIgnoreDirectories: "vendor"},
+		shared.ConfigKeyIgnoreDirectories + " must be a list (got string)",
+	},
+	{
+		"list rejected as map", map[string]any{shared.ConfigKeyFileTypesCustomLanguages: []any{".x"}},
+		shared.ConfigKeyFileTypesCustomLanguages + " must be a map (got []interface {})",
+	},
 }
 
 // TestValidateConfigBoundaries verifies the concurrency ceiling, the resource
