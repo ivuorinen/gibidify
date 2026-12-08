@@ -17,6 +17,9 @@ gibidify -source ./src -format json -destination code-dump.json
 
 # Aggregate with custom worker count
 gibidify -source ./project -format yaml -destination project.yaml -concurrency 8
+
+# Without -format, the destination's extension picks it (markdown here)
+gibidify -source . -destination output.md
 ```
 
 ## With Configuration File

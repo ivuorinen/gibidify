@@ -53,7 +53,11 @@ Flags:
   current directory, e.g. `src.markdown`). The output file is never read back as
   input, even when it
   lies inside the source tree.
-- `-format`: output format (`markdown`, `json`, or `yaml`).
+- `-format`: output format (`markdown`, `json`, or `yaml`). When omitted, a
+  destination ending in `.md`/`.markdown`, `.json` or `.yaml`/`.yml` picks the
+  format; any other destination gets `json`. A `-format` that contradicts
+  one of those extensions (`-format markdown -destination out.json`) is an
+  error (exit status 1).
 - `-concurrency`: number of concurrent workers.
 - `--prefix` / `--suffix`: optional text blocks.
 - `--no-colors`: disable colored terminal output.

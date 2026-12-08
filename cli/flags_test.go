@@ -128,7 +128,7 @@ func TestParseFlags(t *testing.T) {
 				testutil.TestCLIFlagDestination, testutil.TestOutputMD,
 				"-prefix", "# Header",
 				"-suffix", "# Footer",
-				testutil.TestCLIFlagFormat, "json",
+				testutil.TestCLIFlagFormat, "markdown",
 				testutil.TestCLIFlagConcurrency, "4",
 				"-verbose",
 				"-no-colors",
@@ -139,7 +139,7 @@ func TestParseFlags(t *testing.T) {
 				Destination: testutil.TestOutputMD,
 				Prefix:      "# Header",
 				Suffix:      "# Footer",
-				Format:      "json",
+				Format:      "markdown",
 				Concurrency: 4,
 				Verbose:     true,
 				NoColors:    true,
@@ -159,7 +159,7 @@ func TestParseFlags(t *testing.T) {
 			want: &Flags{
 				SourceDir:   "testdir",
 				Destination: testutil.TestOutputMD,
-				Format:      "json",
+				Format:      "markdown", // from the destination's extension
 				Concurrency: runtime.NumCPU(),
 				Verbose:     true,
 				LogLevel:    string(shared.LogLevelError),

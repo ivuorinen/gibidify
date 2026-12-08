@@ -34,8 +34,8 @@ func removedWorkingDir(t *testing.T) {
 }
 
 // TestParseFlagsRejectsInvalidInput verifies ParseFlags fails, and stays
-// unparsed, for input the flag package, the source check or the destination
-// check rejects.
+// unparsed, for input the flag package, the source check, the format check or
+// the destination check rejects.
 func TestParseFlagsRejectsInvalidInput(t *testing.T) {
 	src := t.TempDir()
 	file := testutil.CreateTestFile(t, src, "file.txt", []byte("x"))
@@ -57,6 +57,16 @@ func TestParseFlagsRejectsInvalidInput(t *testing.T) {
 			"destination is a directory",
 			[]string{testutil.TestCLIFlagSource, src, testutil.TestCLIFlagDestination, t.TempDir()},
 			"validating destination path",
+		},
+		{
+			// An unsupported format is named as such, not as a mismatch with
+			// the extension, so the user is not sent to fix the destination.
+			"unsupported format with a format extension",
+			[]string{
+				testutil.TestCLIFlagSource, src, testutil.TestCLIFlagFormat, "xml",
+				testutil.TestCLIFlagDestination, filepath.Join(t.TempDir(), "out.json"),
+			},
+			"unsupported output format: xml",
 		},
 	}
 

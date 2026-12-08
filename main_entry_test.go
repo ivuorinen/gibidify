@@ -210,10 +210,11 @@ func TestExitCodeOfRun(t *testing.T) {
 	cancel()
 
 	tests := []struct {
-		name     string
-		ctx      context.Context
-		args     func(t *testing.T) []string
-		wantCode int
+		name       string
+		ctx        context.Context
+		args       func(t *testing.T) []string
+		wantCode   int
+		wantStderr string
 	}{
 		{
 			name: "missing source",
@@ -221,7 +222,21 @@ func TestExitCodeOfRun(t *testing.T) {
 			args: func(_ *testing.T) []string {
 				return []string{"gibidify", testutil.TestCLIFlagNoUI}
 			},
-			wantCode: 1,
+			wantCode:   1,
+			wantStderr: "source directory is required",
+		},
+		{
+			name: "format disagrees with destination extension",
+			ctx:  context.Background(),
+			args: func(t *testing.T) []string {
+				return []string{
+					"gibidify", testutil.TestCLIFlagSource, t.TempDir(), testutil.TestCLIFlagDestination,
+					filepath.Join(t.TempDir(), "out.json"), testutil.TestCLIFlagFormat, "markdown",
+					testutil.TestCLIFlagNoUI,
+				}
+			},
+			wantCode:   1,
+			wantStderr: "-format markdown does not match the .json extension of ",
 		},
 		{
 			name: "canceled context",
@@ -235,7 +250,8 @@ func TestExitCodeOfRun(t *testing.T) {
 					filepath.Join(t.TempDir(), testutil.TestOutputMD), testutil.TestCLIFlagNoUI,
 				}
 			},
-			wantCode: exitInterrupted,
+			wantCode:   exitInterrupted,
+			wantStderr: "Interrupted",
 		},
 	}
 
@@ -248,10 +264,13 @@ func TestExitCodeOfRun(t *testing.T) {
 			os.Args = tt.args(t)
 
 			var code int
-			_, _ = captureExitOutput(t, func() { code = exitCode(run(tt.ctx)) })
+			stderr, _ := captureExitOutput(t, func() { code = exitCode(run(tt.ctx)) })
 
 			if code != tt.wantCode {
 				t.Errorf("exitCode(run()) = %d, want %d", code, tt.wantCode)
+			}
+			if !strings.Contains(stderr, tt.wantStderr) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr, tt.wantStderr)
 			}
 		})
 	}
