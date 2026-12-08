@@ -51,15 +51,16 @@ func replaceTestDirInArgs(args []string, tempDir string) []string {
 	return modifiedArgs
 }
 
-// updateWantFlags updates the want flags with temp directory replacements.
+// updateWantFlags updates the want flags with temp directory replacements. A
+// default destination keeps the extension the case wrote, so the case checks
+// the extension ParseFlags picks instead of one rebuilt from the format.
 func updateWantFlags(want Flags, tempDir string) Flags {
 	modifiedWant := want
 
 	if want.SourceDir == testDirPlaceholder {
 		modifiedWant.SourceDir = tempDir
-		if strings.HasPrefix(want.Destination, testDirPlaceholder+".") {
-			baseName := testutil.BaseName(tempDir)
-			modifiedWant.Destination = baseName + "." + want.Format
+		if ext, ok := strings.CutPrefix(want.Destination, testDirPlaceholder+"."); ok {
+			modifiedWant.Destination = testutil.BaseName(tempDir) + "." + ext
 		}
 	}
 
@@ -116,7 +117,7 @@ func TestParseFlags(t *testing.T) {
 				SourceDir:   "testdir",
 				Format:      "markdown",
 				Concurrency: runtime.NumCPU(),
-				Destination: "testdir.markdown",
+				Destination: "testdir.md",
 				LogLevel:    string(shared.LogLevelWarn),
 			},
 			wantErr: false,
@@ -367,7 +368,7 @@ func TestFlagssetDefaultDestination(t *testing.T) {
 				Format:    "markdown",
 				LogLevel:  "warn",
 			},
-			wantDestination: baseName + ".markdown",
+			wantDestination: baseName + ".md",
 			wantErr:         false,
 		},
 		{
@@ -408,8 +409,8 @@ func TestFlagssetDefaultDestination(t *testing.T) {
 				Format:    "markdown",
 				LogLevel:  "warn",
 			},
-			wantDestination: "exist.markdown", // Based on filepath.Base of the path
-			wantErr:         false,            // filepath.Abs does not check existence
+			wantDestination: "exist.md", // Based on filepath.Base of the path
+			wantErr:         false,      // filepath.Abs does not check existence
 		},
 	}
 

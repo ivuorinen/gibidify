@@ -48,11 +48,10 @@ go build -o gibidify .
 Flags:
 
 - `-source`: directory to scan.
-- `-destination`: output file path (optional; defaults to
-  `<source-directory-name>.<format>` in the
-  current directory, e.g. `src.markdown`). The output file is never read back as
-  input, even when it
-  lies inside the source tree.
+- `-destination`: output file path (optional; defaults to the source
+  directory's name with the format's extension, `.md`, `.json` or `.yaml`, in
+  the current directory, e.g. `src.md`). The output file is never read back as
+  input, even when it lies inside the source tree.
 - `-format`: output format (`markdown`, `json`, or `yaml`). When omitted, a
   destination ending in `.md`/`.markdown`, `.json` or `.yaml`/`.yml` picks the
   format; any other destination gets `json`. A `-format` that contradicts
