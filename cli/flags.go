@@ -187,9 +187,8 @@ func (f *Flags) matchFormatToDestination(formatGiven bool) error {
 	default:
 		return shared.NewStructuredError(
 			shared.ErrorTypeValidation,
-			shared.CodeValidationArgument,
-			fmt.Sprintf("-format %s does not match the %s extension of %s; omit -format or change the extension",
-				f.Format, ext, f.Destination),
+			shared.CodeValidationFormatMismatch,
+			fmt.Sprintf("-format %s does not match the %s extension of %s", f.Format, ext, f.Destination),
 			"",
 			map[string]any{"format": f.Format, "destination": f.Destination},
 		)
