@@ -84,9 +84,9 @@ func TestParseFlagsRejectsFormatDestinationMismatch(t *testing.T) {
 				t.Errorf("ParseFlags() = %+v, want nil after an error", got)
 			}
 			se, ok := errors.AsType[*shared.StructuredError](err)
-			if !ok || se.Type != shared.ErrorTypeValidation || se.Code != shared.CodeValidationArgument {
+			if !ok || se.Type != shared.ErrorTypeValidation || se.Code != shared.CodeValidationFormatMismatch {
 				t.Fatalf("ParseFlags() error = %v, want a validation StructuredError with code %s",
-					err, shared.CodeValidationArgument)
+					err, shared.CodeValidationFormatMismatch)
 			}
 			want := "-format " + tt.format + " does not match the " + tt.ext + " extension of " + dest
 			testutil.AssertErrorContains(t, err, want, "ParseFlags")

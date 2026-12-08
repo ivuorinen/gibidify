@@ -113,12 +113,16 @@ const (
 	CodeIOWrite      = "WRITE"
 
 	// Validation Error Codes.
-	CodeValidationFormat      = "FORMAT"
-	CodeValidationConcurrency = "CONCURRENCY"
-	CodeValidationSize        = "SIZE_LIMIT"
-	CodeValidationRequired    = "REQUIRED"
-	CodeValidationPath        = "INVALID_PATH"
-	CodeValidationArgument    = "UNEXPECTED_ARGUMENT"
+	CodeValidationFormat = "FORMAT"
+	// CodeValidationFormatMismatch is a supported -format that contradicts the
+	// destination's extension; it gets its own suggestions, since naming the
+	// supported formats would not help.
+	CodeValidationFormatMismatch = "FORMAT_MISMATCH"
+	CodeValidationConcurrency    = "CONCURRENCY"
+	CodeValidationSize           = "SIZE_LIMIT"
+	CodeValidationRequired       = "REQUIRED"
+	CodeValidationPath           = "INVALID_PATH"
+	CodeValidationArgument       = "UNEXPECTED_ARGUMENT"
 
 	// Resource Limit Error Codes.
 	CodeResourceLimitFiles     = "FILE_COUNT_LIMIT"

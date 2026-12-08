@@ -117,6 +117,9 @@ func (ef *ErrorFormatter) provideValidationSuggestions(err *shared.StructuredErr
 	case shared.CodeValidationFormat:
 		ef.ui.printf("  • Use a supported format: markdown, json, yaml\n")
 		ef.ui.printf("  • Example: -format markdown\n")
+	case shared.CodeValidationFormatMismatch:
+		ef.ui.printf("  • Omit -format: the destination's extension then picks the format\n")
+		ef.ui.printf("  • Or change the destination's extension to match -format\n")
 	case shared.CodeValidationConcurrency:
 		ef.ui.printf("  • Use a -concurrency value of at least 1 and at most maxConcurrency from config.yaml\n")
 		ef.ui.printf("  • Example: -concurrency 4\n")
