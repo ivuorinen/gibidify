@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -46,6 +48,46 @@ func TestMainReturnsOnSuccess(t *testing.T) {
 	}
 	if out := string(captured); !strings.Contains(out, "gibidify 7.7.7-main") {
 		t.Errorf("main() --version stdout = %q, want it to contain the version", out)
+	}
+}
+
+// runMainEnv marks a child process started by TestMainExitsWithStatus: the
+// test runs main() with the arguments after "--" instead of starting another.
+const runMainEnv = "GIBIDIFY_TEST_RUN_MAIN"
+
+// TestMainExitsWithStatus runs main() in a child process, the only place its
+// os.Exit can be seen, and checks that a failed run ends the process with the
+// status exitCode chose. TestMainReturnsOnSuccess covers a successful run.
+func TestMainExitsWithStatus(t *testing.T) {
+	if os.Getenv(runMainEnv) == "1" {
+		os.Args = append([]string{"gibidify"}, flag.Args()...)
+		main()
+
+		return
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("locating the test binary: %v", err)
+	}
+	cmd := exec.CommandContext( // #nosec G204 -- runs this test binary itself with fixed arguments
+		t.Context(), exe, "-test.run=^"+t.Name()+"$", "--", testutil.TestCLIFlagNoUI,
+	)
+	cmd.Env = append(os.Environ(), runMainEnv+"=1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+
+	err = cmd.Run()
+
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
+		t.Fatalf("main() without a source: err = %v, want the process to exit with status 1", err)
+	}
+	if code := exitErr.ExitCode(); code != 1 {
+		t.Errorf("main() without a source exited with status %d, want 1; stderr:\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "source directory is required") {
+		t.Errorf("stderr = %q, want it to report the missing source", stderr.String())
 	}
 }
 
