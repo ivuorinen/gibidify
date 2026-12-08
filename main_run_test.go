@@ -24,7 +24,6 @@ func TestRunErrorPaths(t *testing.T) {
 			name: "Invalid flags - missing source",
 			setup: func(_ *testing.T) {
 				// Reset flags and set invalid args
-				cli.ResetFlags()
 				// Set args with missing source
 				os.Args = []string{
 					"gibidify", testutil.TestCLIFlagDestination, testutil.TestOutputMD, testutil.TestCLIFlagNoUI,
@@ -37,7 +36,6 @@ func TestRunErrorPaths(t *testing.T) {
 			name: "Invalid flags - invalid format",
 			setup: func(t *testing.T) {
 				// Reset flags and set invalid args
-				cli.ResetFlags()
 				srcDir := t.TempDir()
 				outFile, outPath := testutil.CreateTempOutputFile(t, testutil.TestOutputMD)
 				testutil.CloseFile(t, outFile)
@@ -54,7 +52,6 @@ func TestRunErrorPaths(t *testing.T) {
 			name: "Invalid source directory",
 			setup: func(t *testing.T) {
 				// Reset flags and set args with non-existent source
-				cli.ResetFlags()
 				outFile, outPath := testutil.CreateTempOutputFile(t, testutil.TestOutputMD)
 				testutil.CloseFile(t, outFile)
 				os.Args = []string{
@@ -69,7 +66,6 @@ func TestRunErrorPaths(t *testing.T) {
 			name: "Valid run with minimal setup",
 			setup: func(t *testing.T) {
 				// Reset flags
-				cli.ResetFlags()
 
 				// Create valid setup
 				srcDir := testutil.SetupTempDirWithStructure(t, []testutil.DirSpec{
@@ -132,7 +128,6 @@ func TestRunFlagParsing(t *testing.T) {
 	// Test with empty args (should use defaults)
 	t.Run("default args", func(t *testing.T) {
 		// Reset flags
-		cli.ResetFlags()
 
 		// Create minimal valid setup
 		srcDir := testutil.SetupTempDirWithStructure(t, []testutil.DirSpec{
@@ -171,7 +166,6 @@ func TestRunWithCanceledContext(t *testing.T) {
 	defer func() { os.Args = oldArgs }()
 
 	// Reset flags
-	cli.ResetFlags()
 
 	// Create valid setup
 	srcDir := testutil.SetupTempDirWithStructure(t, []testutil.DirSpec{
@@ -210,7 +204,6 @@ func TestRunHelpIsNotAnError(t *testing.T) {
 
 	oldArgs := os.Args
 	defer func() { os.Args = oldArgs }()
-	cli.ResetFlags()
 	os.Args = []string{"gibidify", "-h"}
 
 	testutil.AssertNoError(t, run(context.Background()), "run() with -h")
@@ -235,7 +228,6 @@ func TestRunEnforcesConfiguredMaxConcurrency(t *testing.T) {
 
 	oldArgs := os.Args
 	defer func() { os.Args = oldArgs }()
-	cli.ResetFlags()
 	os.Args = []string{
 		"gibidify", testutil.TestCLIFlagSource, srcDir,
 		testutil.TestCLIFlagDestination, filepath.Join(t.TempDir(), "out.json"),
@@ -245,6 +237,34 @@ func TestRunEnforcesConfiguredMaxConcurrency(t *testing.T) {
 	err := run(context.Background())
 	testutil.AssertExpectedError(t, err, "run() above maxConcurrency")
 	testutil.AssertErrorContains(t, err, "exceeds maximum", "run() maxConcurrency error")
+}
+
+// TestRunRejectsNonPositiveConcurrency verifies -concurrency below 1 fails the
+// run before any worker starts: with no workers the job channel fills and the
+// pipeline blocks. run() is the only place the flag is checked.
+func TestRunRejectsNonPositiveConcurrency(t *testing.T) {
+	restore := testutil.SuppressAllOutput(t)
+	defer restore()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Cleanup(config.Reset)
+
+	srcDir := t.TempDir()
+	testutil.CreateTestFile(t, srcDir, testutil.TestFileGo, []byte(testutil.LiteralPackageMain))
+
+	for _, n := range []string{"0", "-1"} {
+		t.Run(n, func(t *testing.T) {
+			oldArgs := os.Args
+			defer func() { os.Args = oldArgs }()
+			os.Args = []string{
+				"gibidify", testutil.TestCLIFlagSource, srcDir,
+				testutil.TestCLIFlagDestination, filepath.Join(t.TempDir(), "out.json"),
+				testutil.TestCLIFlagConcurrency, n, testutil.TestCLIFlagNoUI,
+			}
+
+			err := run(context.Background())
+			testutil.AssertErrorContains(t, err, testutil.TestOpValidatingConcurrency, "run()")
+		})
+	}
 }
 
 // TestRunFailsOnInvalidConfig verifies an invalid config file aborts the run as
@@ -266,7 +286,6 @@ func TestRunFailsOnInvalidConfig(t *testing.T) {
 
 	oldArgs := os.Args
 	defer func() { os.Args = oldArgs }()
-	cli.ResetFlags()
 	os.Args = []string{
 		"gibidify", testutil.TestCLIFlagSource, srcDir,
 		testutil.TestCLIFlagDestination, outPath, testutil.TestCLIFlagNoUI,
@@ -305,7 +324,6 @@ func TestRunLogLevel(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Reset flags
-			cli.ResetFlags()
 
 			// Create valid setup
 			srcDir := testutil.SetupTempDirWithStructure(t, []testutil.DirSpec{

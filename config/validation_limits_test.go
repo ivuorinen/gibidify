@@ -18,7 +18,7 @@ var validationBoundaryCases = []struct {
 	{"maxConcurrency at ceiling", map[string]any{shared.ConfigKeyMaxConcurrency: 100}, ""},
 	{
 		"maxConcurrency above ceiling", map[string]any{shared.ConfigKeyMaxConcurrency: 101},
-		"maxConcurrency (101) is unreasonably high (max 100)",
+		"maxConcurrency (101) exceeds maximum (100)",
 	},
 	{"maxFiles at minimum", map[string]any{shared.ConfigKeyResourceLimitsMaxFiles: shared.ConfigMaxFilesMin}, ""},
 	{"maxFiles at maximum", map[string]any{shared.ConfigKeyResourceLimitsMaxFiles: shared.ConfigMaxFilesMax}, ""},

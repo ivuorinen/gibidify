@@ -69,7 +69,7 @@ func TestProcessFileContentIsExact(t *testing.T) {
 	}
 
 	ch := make(chan fileproc.WriteRequest, 1)
-	if err := fileproc.ProcessFileContext(context.Background(), testFile, ch, tmpDir); err != nil {
+	if err := fileproc.NewFileProcessor(tmpDir).ProcessWithContext(context.Background(), testFile, ch); err != nil {
 		t.Fatalf(testutil.TestMsgUnexpectedError, err)
 	}
 	close(ch)

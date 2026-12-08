@@ -27,7 +27,8 @@ type runStats struct {
 	failed  atomic.Int64
 }
 
-// startWorkers starts the worker goroutines.
+// startWorkers starts the worker goroutines. They share one FileProcessor,
+// which holds only the root and the size limit.
 func (p *Processor) startWorkers(
 	ctx context.Context,
 	wg *sync.WaitGroup,
@@ -35,20 +36,21 @@ func (p *Processor) startWorkers(
 	jobs <-chan fileJob,
 	stats *runStats,
 ) {
+	fp := fileproc.NewFileProcessor(absRoot)
 	for range p.flags.Concurrency {
 		wg.Go(func() {
 			// Drain jobs until the channel closes, even after cancellation:
 			// a job left unreceived would leave its out channel open and
 			// stall the sequencer.
 			for job := range jobs {
-				p.processFile(ctx, absRoot, job, stats)
+				p.processFile(ctx, fp, job, stats)
 			}
 		})
 	}
 }
 
 // processFile processes a single file, records its outcome and reports progress.
-func (p *Processor) processFile(ctx context.Context, absRoot string, job fileJob, stats *runStats) {
+func (p *Processor) processFile(ctx context.Context, fp *fileproc.FileProcessor, job fileJob, stats *runStats) {
 	defer close(job.out)
 	defer p.ui.UpdateProgress(1)
 
@@ -56,7 +58,7 @@ func (p *Processor) processFile(ctx context.Context, absRoot string, job fileJob
 		return
 	}
 
-	err := fileproc.ProcessFileContext(ctx, job.path, job.out, absRoot)
+	err := fp.ProcessWithContext(ctx, job.path, job.out)
 	switch {
 	case err == nil:
 	case errors.Is(err, fileproc.ErrSkipped):
@@ -66,7 +68,7 @@ func (p *Processor) processFile(ctx context.Context, absRoot string, job fileJob
 		// Canceled: reported once by processFiles, not per file.
 	default:
 		stats.failed.Add(1)
-		shared.LogErrorf(err, "processing file %s", job.path)
+		shared.LogError("processing file %s", err, job.path)
 	}
 }
 

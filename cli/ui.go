@@ -17,7 +17,6 @@ import (
 type UIManager struct {
 	enableColors   bool
 	enableProgress bool
-	silentMode     bool
 	progressBar    *progressbar.ProgressBar
 	output         io.Writer
 }
@@ -40,16 +39,6 @@ func (ui *UIManager) SetColorOutput(enabled bool) {
 // SetProgressOutput enables or disables progress bars.
 func (ui *UIManager) SetProgressOutput(enabled bool) {
 	ui.enableProgress = enabled
-}
-
-// SetSilentMode enables or disables all UI output.
-func (ui *UIManager) SetSilentMode(silent bool) {
-	ui.silentMode = silent
-	if silent {
-		ui.output = io.Discard
-	} else {
-		ui.output = os.Stderr
-	}
 }
 
 // StartProgress initializes a progress bar for file processing.
@@ -131,9 +120,6 @@ func (ui *UIManager) PrintHeader(format string, args ...any) {
 // (color.Green and friends) print to stdout, so with colors on the status lines
 // were mixed into `-destination /dev/stdout` output and broke it for piping.
 func (ui *UIManager) printStatus(attr color.Attribute, format string, args ...any) {
-	if ui.silentMode {
-		return
-	}
 	if ui.enableColors {
 		// UI output, errors don't affect processing
 		_, _ = color.New(attr).Fprintf(ui.output, format+"\n", args...)
@@ -154,7 +140,7 @@ func isColorTerminal() bool {
 	// Check for CI environments that typically don't support colors
 	if os.Getenv("CI") != "" {
 		// GitHub Actions supports colors
-		if os.Getenv("GITHUB_ACTIONS") == shared.LiteralTrue {
+		if os.Getenv("GITHUB_ACTIONS") == "true" {
 			return true
 		}
 		// Most other CI systems don't

@@ -102,15 +102,6 @@ func verifySameRegistryInstance(t *testing.T, registries []*FileTypeRegistry) {
 	}
 }
 
-// createConcurrencyTestRegistry creates a new registry instance for concurrency testing.
-func createConcurrencyTestRegistry() *FileTypeRegistry {
-	return &FileTypeRegistry{
-		imageExts:   make(map[string]bool),
-		binaryExts:  make(map[string]bool),
-		languageMap: make(map[string]string),
-	}
-}
-
 // Benchmarks for concurrency performance
 
 // BenchmarkConcurrentReads benchmarks concurrent read operations on the registry.
@@ -129,19 +120,4 @@ func BenchmarkConcurrentRegistryAccess(b *testing.B) {
 			_ = DefaultRegistry()
 		}
 	})
-}
-
-// BenchmarkConcurrentModifications benchmarks sequential registry modifications.
-// Note: Concurrent modifications to the same registry require external synchronization.
-// This benchmark measures the cost of modification operations themselves.
-func BenchmarkConcurrentModifications(b *testing.B) {
-	for b.Loop() {
-		registry := createConcurrencyTestRegistry()
-		for i := range 10 {
-			extSuffix := fmt.Sprintf("_bench_%d", i)
-			registry.AddImageExtension(".img" + extSuffix)
-			registry.AddBinaryExtension(".bin" + extSuffix)
-			registry.AddLanguageMapping(".lang"+extSuffix, "lang"+extSuffix)
-		}
-	}
 }

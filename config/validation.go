@@ -28,13 +28,11 @@ var (
 // *shared.StructuredError naming the config file in use, if any.
 func ValidateConfig() error {
 	// Type errors first: the range checks below would otherwise report a
-	// mistyped value as its zero value ("fileSizeLimit (0) is below minimum").
+	// mistyped value as its zero value ("fileSizeLimit (0) must be at least 1024").
 	validationErrors := validateTypes()
-
-	// Validate basic settings
-	validationErrors = append(validationErrors, validateBasicSettings()...)
+	validationErrors = append(validationErrors, validateRanges()...)
+	validationErrors = append(validationErrors, validateList(shared.ConfigKeyIgnoreDirectories, rejectPathSeparator)...)
 	validationErrors = append(validationErrors, validateFileTypeSettings()...)
-	validationErrors = append(validationErrors, validateResourceLimitSettings()...)
 
 	if len(validationErrors) > 0 {
 		return shared.NewStructuredError(
@@ -107,85 +105,82 @@ func isMap(v any) bool {
 	}
 }
 
-// validateBasicSettings validates basic configuration settings.
-func validateBasicSettings() []string {
+// intRange is the inclusive range an integer setting must fall in.
+type intRange struct {
+	key      string
+	min, max int64
+}
+
+// intRanges bounds every integer setting.
+var intRanges = []intRange{
+	{shared.ConfigKeyFileSizeLimit, shared.ConfigFileSizeLimitMin, shared.ConfigFileSizeLimitMax},
+	{shared.ConfigKeyMaxConcurrency, 1, 100},
+	{shared.ConfigKeyResourceLimitsMaxFiles, shared.ConfigMaxFilesMin, shared.ConfigMaxFilesMax},
+	{shared.ConfigKeyResourceLimitsMaxTotalSize, shared.ConfigMaxTotalSizeMin, shared.ConfigMaxTotalSizeMax},
+}
+
+// validateRanges reports explicitly set integer settings outside their range.
+// Unset keys are skipped: every default lies inside its range, and
+// maxConcurrency has no default.
+func validateRanges() []string {
 	var validationErrors []string
 
-	validationErrors = append(validationErrors, validateFileSizeLimit()...)
-	validationErrors = append(validationErrors, validateIgnoreDirectories()...)
-	validationErrors = append(validationErrors, validateConcurrencySettings()...)
+	for _, r := range intRanges {
+		if !IsSet(r.key) {
+			continue
+		}
+		v := GetInt64(r.key)
+		if v < r.min {
+			validationErrors = append(validationErrors, fmt.Sprintf("%s (%d) must be at least %d", r.key, v, r.min))
+		}
+		if v > r.max {
+			validationErrors = append(validationErrors, fmt.Sprintf("%s (%d) exceeds maximum (%d)", r.key, v, r.max))
+		}
+	}
 
 	return validationErrors
 }
 
-// validateFileSizeLimit validates the file size limit setting.
-func validateFileSizeLimit() []string {
+// validateList reports each element of the list at key that is empty after
+// trimming, or that reject gives a reason against. An unset key yields its
+// default, which passes, so no IsSet check is needed; a value that is not a
+// list reads as empty here and is reported by validateTypes.
+func validateList(key string, reject func(elem string) string) []string {
 	var validationErrors []string
 
-	fileSizeLimit := GetInt64(shared.ConfigKeyFileSizeLimit)
-	if fileSizeLimit < shared.ConfigFileSizeLimitMin {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("fileSizeLimit (%d) is below minimum (%d)", fileSizeLimit, shared.ConfigFileSizeLimitMin),
-		)
-	}
-	if fileSizeLimit > shared.ConfigFileSizeLimitMax {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("fileSizeLimit (%d) exceeds maximum (%d)", fileSizeLimit, shared.ConfigFileSizeLimitMax),
-		)
-	}
-
-	return validationErrors
-}
-
-// validateIgnoreDirectories validates the ignore directories setting.
-func validateIgnoreDirectories() []string {
-	var validationErrors []string
-
-	ignoreDirectories := GetStringSlice(shared.ConfigKeyIgnoreDirectories)
-	for i, dir := range ignoreDirectories {
-		if errMsg := validateEmptyElement(shared.ConfigKeyIgnoreDirectories, dir, i); errMsg != "" {
-			validationErrors = append(validationErrors, errMsg)
+	for i, elem := range GetStringSlice(key) {
+		elem = strings.TrimSpace(elem)
+		if elem == "" {
+			validationErrors = append(validationErrors, fmt.Sprintf("%s[%d] is empty", key, i))
 
 			continue
 		}
-		dir = strings.TrimSpace(dir)
-		if strings.Contains(dir, "/") {
-			validationErrors = append(
-				validationErrors,
-				fmt.Sprintf(
-					"ignoreDirectories[%d] (%s) contains path separator - only directory names are allowed", i, dir,
-				),
-			)
+		if reason := reject(elem); reason != "" {
+			validationErrors = append(validationErrors, fmt.Sprintf("%s[%d] (%s) %s", key, i, elem, reason))
 		}
 	}
 
 	return validationErrors
 }
 
-// validateConcurrencySettings validates the concurrency settings.
-func validateConcurrencySettings() []string {
-	var validationErrors []string
-
-	if !IsSet(shared.ConfigKeyMaxConcurrency) {
-		return validationErrors
+// rejectPathSeparator rejects an ignoreDirectories entry holding a "/": entries
+// are matched against single directory names, so a path never matches.
+func rejectPathSeparator(dir string) string {
+	if strings.Contains(dir, "/") {
+		return "contains path separator - only directory names are allowed"
 	}
 
-	maxConcurrency := GetInt(shared.ConfigKeyMaxConcurrency)
-	if maxConcurrency < 1 {
-		validationErrors = append(
-			validationErrors, fmt.Sprintf("maxConcurrency (%d) must be at least 1", maxConcurrency),
-		)
-	}
-	if maxConcurrency > 100 {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("maxConcurrency (%d) is unreasonably high (max 100)", maxConcurrency),
-		)
+	return ""
+}
+
+// rejectMissingDot rejects an extension without a leading dot: registry keys
+// are filepath.Ext results such as ".svg", so "svg" would match nothing.
+func rejectMissingDot(ext string) string {
+	if !strings.HasPrefix(ext, ".") {
+		return "must start with a dot"
 	}
 
-	return validationErrors
+	return ""
 }
 
 // validateFileTypeSettings validates file type configuration settings. The
@@ -202,132 +197,47 @@ func validateFileTypeSettings() []string {
 		shared.ConfigKeyFileTypesDisabledBinaryExtensions,
 		shared.ConfigKeyFileTypesDisabledLanguageExts,
 	} {
-		validationErrors = append(validationErrors, validateCustomExtensions(key)...)
+		validationErrors = append(validationErrors, validateList(key, rejectMissingDot)...)
 	}
-	validationErrors = append(validationErrors, validateCustomLanguages()...)
 
-	return validationErrors
+	return append(validationErrors, validateCustomLanguages()...)
 }
 
-// validateCustomExtensions validates an extension list under the given config
-// key (custom or disabled): each element must be non-empty and dot-prefixed.
-func validateCustomExtensions(key string) []string {
-	var validationErrors []string
-
-	if !IsSet(key) {
-		return validationErrors
-	}
-
-	for i, ext := range GetStringSlice(key) {
-		if errMsg := validateEmptyElement(key, ext, i); errMsg != "" {
-			validationErrors = append(validationErrors, errMsg)
-
-			continue
-		}
-		ext = strings.TrimSpace(ext)
-		if errMsg := validateDotPrefix(key, ext, i); errMsg != "" {
-			validationErrors = append(validationErrors, errMsg)
-		}
-	}
-
-	return validationErrors
-}
-
-// validateCustomLanguages validates custom language mappings.
+// validateCustomLanguages reports custom language mappings with an empty or
+// dot-less extension key or an empty language. An unset key yields an empty
+// default map, which passes.
 func validateCustomLanguages() []string {
 	var validationErrors []string
 
-	if !IsSet(shared.ConfigKeyFileTypesCustomLanguages) {
-		return validationErrors
-	}
-
-	customLangs := GetStringMapString(shared.ConfigKeyFileTypesCustomLanguages)
-	for ext, lang := range customLangs {
+	key := shared.ConfigKeyFileTypesCustomLanguages
+	for ext, lang := range GetStringMapString(key) {
 		ext = strings.TrimSpace(ext)
 		if ext == "" {
-			validationErrors = append(
-				validationErrors,
-				shared.ConfigKeyFileTypesCustomLanguages+" contains empty extension key",
-			)
+			validationErrors = append(validationErrors, key+" contains empty extension key")
 
 			continue
 		}
-		if errMsg := validateDotPrefixMap(shared.ConfigKeyFileTypesCustomLanguages, ext); errMsg != "" {
-			validationErrors = append(validationErrors, errMsg)
+		if rejectMissingDot(ext) != "" {
+			validationErrors = append(validationErrors, fmt.Sprintf("%s extension (%s) must start with a dot", key,
+				ext))
 		}
-		if errMsg := validateEmptyMapValue(shared.ConfigKeyFileTypesCustomLanguages, ext, lang); errMsg != "" {
-			validationErrors = append(validationErrors, errMsg)
+		if strings.TrimSpace(lang) == "" {
+			validationErrors = append(validationErrors, fmt.Sprintf("%s[%s] has empty language value", key, ext))
 		}
 	}
 
 	return validationErrors
 }
 
-// validateResourceLimitSettings validates the file-count and total-size caps.
-func validateResourceLimitSettings() []string {
-	var validationErrors []string
-
-	validationErrors = append(validationErrors, validateMaxFilesLimit()...)
-	validationErrors = append(validationErrors, validateMaxTotalSizeLimit()...)
-
-	return validationErrors
-}
-
-// validateMaxFilesLimit validates resourceLimits.maxFiles setting.
-func validateMaxFilesLimit() []string {
-	var validationErrors []string
-
-	if !IsSet(shared.ConfigKeyResourceLimitsMaxFiles) {
-		return validationErrors
-	}
-
-	maxFiles := GetInt(shared.ConfigKeyResourceLimitsMaxFiles)
-	if maxFiles < shared.ConfigMaxFilesMin {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("resourceLimits.maxFiles (%d) must be at least %d", maxFiles, shared.ConfigMaxFilesMin),
-		)
-	}
-	if maxFiles > shared.ConfigMaxFilesMax {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("resourceLimits.maxFiles (%d) exceeds maximum (%d)", maxFiles, shared.ConfigMaxFilesMax),
-		)
-	}
-
-	return validationErrors
-}
-
-// validateMaxTotalSizeLimit validates resourceLimits.maxTotalSize setting.
-func validateMaxTotalSizeLimit() []string {
-	var validationErrors []string
-
-	if !IsSet(shared.ConfigKeyResourceLimitsMaxTotalSize) {
-		return validationErrors
-	}
-
-	maxTotalSize := GetInt64(shared.ConfigKeyResourceLimitsMaxTotalSize)
-	minTotalSize := int64(shared.ConfigMaxTotalSizeMin)
-	maxTotalSizeLimit := int64(shared.ConfigMaxTotalSizeMax)
-	if maxTotalSize < minTotalSize {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("resourceLimits.maxTotalSize (%d) must be at least %d", maxTotalSize, minTotalSize),
-		)
-	}
-	if maxTotalSize > maxTotalSizeLimit {
-		validationErrors = append(
-			validationErrors,
-			fmt.Sprintf("resourceLimits.maxTotalSize (%d) exceeds maximum (%d)", maxTotalSize, maxTotalSizeLimit),
-		)
-	}
-
-	return validationErrors
-}
-
-// ValidateOutputFormat checks if an output format is valid.
+// ValidateOutputFormat checks that format names a writer exactly. The match is
+// exact because StartWriter switches on the same value: the case-insensitive
+// check it replaced accepted "JSON", which then failed as an unsupported format
+// after the whole tree had been collected. ParseFlags normalizes the flag.
 func ValidateOutputFormat(format string) error {
-	if !IsValidFormat(format) {
+	switch format {
+	case shared.FormatJSON, shared.FormatYAML, shared.FormatMarkdown:
+		return nil
+	default:
 		return shared.NewStructuredError(
 			shared.ErrorTypeValidation,
 			shared.CodeValidationFormat,
@@ -336,8 +246,6 @@ func ValidateOutputFormat(format string) error {
 			map[string]any{"format": format},
 		)
 	}
-
-	return nil
 }
 
 // ValidateConcurrency checks if a concurrency level is valid.

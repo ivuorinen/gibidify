@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/ivuorinen/gibidify/fileproc"
-	"github.com/ivuorinen/gibidify/shared"
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
@@ -38,13 +37,13 @@ var (
 )
 
 // writeErrorCase fails the writes containing (or, with exact, equal to) token
-// and expects run to return the injected error wrapped with wantMsg.
+// and expects run to return the injected error unchanged: StartWriter's caller
+// adds the one "failed to write output" message and the destination path.
 type writeErrorCase struct {
-	name    string
-	token   string
-	exact   bool
-	run     func(io.Writer) error
-	wantMsg string
+	name  string
+	token string
+	exact bool
+	run   func(io.Writer) error
 	// written, when set, must already be in the output: it shows the
 	// earlier steps succeeded and the failure is in the step under test.
 	written string
@@ -56,15 +55,9 @@ func assertWriteErrors(t *testing.T, cases []writeErrorCase) {
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			w := &tokenFailWriter{token: tt.token, exact: tt.exact}
-			err := tt.run(w)
-			var se *shared.StructuredError
-			if !errors.As(err, &se) || se.Code != shared.CodeIOWrite {
-				t.Fatalf("error = %v, want code %s", err, shared.CodeIOWrite)
+			if err := tt.run(w); !errors.Is(err, errInjectedWrite) {
+				t.Fatalf("error = %v, want %v", err, errInjectedWrite)
 			}
-			if !errors.Is(err, errInjectedWrite) {
-				t.Fatalf("error = %v, want it to wrap %v", err, errInjectedWrite)
-			}
-			testutil.AssertErrorContains(t, err, tt.wantMsg, tt.name)
 			if !strings.Contains(w.buf.String(), tt.written) {
 				t.Fatalf("output = %q, want it to contain %q", w.buf.String(), tt.written)
 			}
@@ -73,15 +66,15 @@ func assertWriteErrors(t *testing.T, cases []writeErrorCase) {
 }
 
 // TestJSONWriterReturnsWriteErrors verifies every JSON write step returns the
-// underlying write error wrapped with what was being written.
+// underlying write error.
 func TestJSONWriterReturnsWriteErrors(t *testing.T) {
 	assertWriteErrors(t, []writeErrorCase{
 		{"json start", `"files":[`, false, func(w io.Writer) error {
 			return fileproc.NewJSONWriter(w).Start("P", "S")
-		}, "failed to write JSON start", ""},
+		}, ""},
 		{"json entry", "first.go", false, func(w io.Writer) error {
 			return fileproc.NewJSONWriter(w).WriteFile(firstReq)
-		}, "failed to write JSON file", ""},
+		}, ""},
 		{"json separator", ",", true, func(w io.Writer) error {
 			jw := fileproc.NewJSONWriter(w)
 			if err := jw.WriteFile(firstReq); err != nil {
@@ -89,23 +82,23 @@ func TestJSONWriterReturnsWriteErrors(t *testing.T) {
 			}
 
 			return jw.WriteFile(secondReq)
-		}, "failed to write JSON separator", "first.go"},
+		}, "first.go"},
 		{"json end", "]}", false, func(w io.Writer) error {
 			return fileproc.NewJSONWriter(w).Close()
-		}, "failed to write JSON end", ""},
+		}, ""},
 	})
 }
 
 // TestMarkdownWriterReturnsWriteErrors verifies every Markdown write step
-// returns the underlying write error wrapped with what was being written.
+// returns the underlying write error.
 func TestMarkdownWriterReturnsWriteErrors(t *testing.T) {
 	assertWriteErrors(t, []writeErrorCase{
 		{"markdown prefix", "PREFIX", false, func(w io.Writer) error {
 			return fileproc.NewMarkdownWriter(w).Start("PREFIX", "SUFFIX")
-		}, "failed to write prefix", ""},
+		}, ""},
 		{"markdown entry", "first.go", false, func(w io.Writer) error {
 			return fileproc.NewMarkdownWriter(w).WriteFile(firstReq)
-		}, "failed to write inline content", ""},
+		}, ""},
 		{"markdown suffix", "SUFFIX", false, func(w io.Writer) error {
 			mw := fileproc.NewMarkdownWriter(w)
 			if err := mw.Start("PREFIX", "SUFFIX"); err != nil {
@@ -113,23 +106,23 @@ func TestMarkdownWriterReturnsWriteErrors(t *testing.T) {
 			}
 
 			return mw.Close()
-		}, "failed to write suffix", "# PREFIX"},
+		}, "# PREFIX"},
 	})
 }
 
 // TestYAMLWriterReturnsWriteErrors verifies every YAML write step returns the
-// underlying write error wrapped with what was being written.
+// underlying write error, not yaml.v3's text-only "yaml: write error".
 func TestYAMLWriterReturnsWriteErrors(t *testing.T) {
 	assertWriteErrors(t, []writeErrorCase{
 		{"yaml header", "PREFIX", false, func(w io.Writer) error {
 			return fileproc.NewYAMLWriter(w).Start("PREFIX", "SUFFIX")
-		}, "failed to write YAML header", ""},
+		}, ""},
 		{"yaml files key", "files:", false, func(w io.Writer) error {
 			return fileproc.NewYAMLWriter(w).Start("PREFIX", "SUFFIX")
-		}, "failed to write YAML header", "prefix: PREFIX"},
+		}, "prefix: PREFIX"},
 		{"yaml entry", "first.go", false, func(w io.Writer) error {
 			return fileproc.NewYAMLWriter(w).WriteFile(firstReq)
-		}, "failed to write YAML entry", ""},
+		}, ""},
 	})
 }
 

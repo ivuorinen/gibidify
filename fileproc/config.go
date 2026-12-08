@@ -1,52 +1,48 @@
 // Package fileproc handles file processing, collection, and output formatting.
 package fileproc
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/ivuorinen/gibidify/config"
+)
+
+// ConfigureFromSettings applies the fileTypes settings to the process-wide
+// registry. It runs before any worker starts, so the maps need no lock; with
+// fileTypes.enabled false the built-in tables stay as they are. Custom entries
+// are added before disabled ones are removed, so an extension listed in both
+// ends up disabled. LoadConfig has already rejected blank entries, so none is
+// skipped here.
+func ConfigureFromSettings() {
+	if !config.FileTypesEnabled() {
+		return
+	}
+
+	r := DefaultRegistry()
+	for _, ext := range config.CustomImageExtensions() {
+		r.imageExts[normalizeConfiguredExtension(ext)] = true
+	}
+	for _, ext := range config.CustomBinaryExtensions() {
+		r.binaryExts[normalizeConfiguredExtension(ext)] = true
+	}
+	for ext, lang := range config.CustomLanguages() {
+		r.languageMap[normalizeConfiguredExtension(ext)] = strings.TrimSpace(lang)
+	}
+	for _, ext := range config.DisabledImageExtensions() {
+		delete(r.imageExts, normalizeConfiguredExtension(ext))
+	}
+	for _, ext := range config.DisabledBinaryExtensions() {
+		delete(r.binaryExts, normalizeConfiguredExtension(ext))
+	}
+	for _, ext := range config.DisabledLanguageExtensions() {
+		delete(r.languageMap, normalizeConfiguredExtension(ext))
+	}
+}
 
 // normalizeConfiguredExtension trims and lowercases an extension from the
-// config file. Validation accepts " .foo" after trimming, so storing it
-// untrimmed registered a key no file extension can equal.
+// config file. Validation accepts " .foo" after trimming and lookups lowercase
+// the file's extension, so storing it as written registered a key no file
+// extension can equal.
 func normalizeConfiguredExtension(ext string) string {
 	return strings.ToLower(strings.TrimSpace(ext))
-}
-
-// ApplyCustomExtensions applies custom extensions from configuration.
-func (r *FileTypeRegistry) ApplyCustomExtensions(
-	customImages, customBinary []string,
-	customLanguages map[string]string,
-) {
-	// Add custom image extensions
-	r.addExtensions(customImages, r.AddImageExtension)
-
-	// Add custom binary extensions
-	r.addExtensions(customBinary, r.AddBinaryExtension)
-
-	// Add custom language mappings
-	for ext, lang := range customLanguages {
-		ext, lang = normalizeConfiguredExtension(ext), strings.TrimSpace(lang)
-		if ext != "" && lang != "" {
-			r.AddLanguageMapping(ext, lang)
-		}
-	}
-}
-
-// addExtensions is a helper to add multiple extensions.
-func (r *FileTypeRegistry) addExtensions(extensions []string, adder func(string)) {
-	for _, ext := range extensions {
-		if ext = normalizeConfiguredExtension(ext); ext != "" {
-			adder(ext)
-		}
-	}
-}
-
-// ConfigureFromSettings applies configuration settings to the registry.
-// This function is called from main.go after config is loaded to avoid circular imports.
-func ConfigureFromSettings(
-	customImages, customBinary []string,
-	customLanguages map[string]string,
-	disabledImages, disabledBinary, disabledLanguages []string,
-) {
-	registry := DefaultRegistry()
-	registry.ApplyCustomExtensions(customImages, customBinary, customLanguages)
-	registry.DisableExtensions(disabledImages, disabledBinary, disabledLanguages)
 }

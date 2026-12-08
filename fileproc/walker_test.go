@@ -11,7 +11,7 @@ import (
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
-func TestProdWalkerWithIgnore(t *testing.T) {
+func TestCollectFilesWithIgnore(t *testing.T) {
 	// Create a temporary directory structure.
 	rootDir := t.TempDir()
 
@@ -35,8 +35,7 @@ func TestProdWalkerWithIgnore(t *testing.T) {
 	config.Set("ignoreDirectories", []string{"vendor"})
 
 	// Run walker
-	w := fileproc.NewProdWalker(fileproc.WalkOptions{})
-	found, err := w.Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	// We expect only file1.go to appear
@@ -48,7 +47,7 @@ func TestProdWalkerWithIgnore(t *testing.T) {
 	}
 }
 
-func TestProdWalkerBinaryCheck(t *testing.T) {
+func TestCollectFilesBinaryCheck(t *testing.T) {
 	rootDir := t.TempDir()
 
 	// Create test files
@@ -64,8 +63,7 @@ func TestProdWalkerBinaryCheck(t *testing.T) {
 	fileproc.ResetRegistryForTesting()
 
 	// Run walker
-	w := fileproc.NewProdWalker(fileproc.WalkOptions{})
-	found, err := w.Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	// Only "keep.go" should be returned
@@ -77,7 +75,7 @@ func TestProdWalkerBinaryCheck(t *testing.T) {
 	}
 }
 
-func TestProdWalkerSizeLimit(t *testing.T) {
+func TestCollectFilesSizeLimit(t *testing.T) {
 	rootDir := t.TempDir()
 
 	// Create test files
@@ -88,8 +86,7 @@ func TestProdWalkerSizeLimit(t *testing.T) {
 	// Reset and load default config, which sets size limit to 5 MB
 	testutil.ResetConfig(t, "")
 
-	w := fileproc.NewProdWalker(fileproc.WalkOptions{})
-	found, err := w.Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	if err != nil {
 		t.Fatalf("Walk returned error: %v", err)
 	}
@@ -118,9 +115,9 @@ func relNames(t *testing.T, root string, found []string) []string {
 	return names
 }
 
-// TestProdWalkerSkipsSymlinks verifies links to files and directories outside
+// TestCollectFilesSkipsSymlinks verifies links to files and directories outside
 // the tree are never returned: following them leaks out-of-tree files into the output.
-func TestProdWalkerSkipsSymlinks(t *testing.T) {
+func TestCollectFilesSkipsSymlinks(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	outside := t.TempDir()
 	testutil.CreateTestFile(t, outside, "secret.txt", []byte("secret"))
@@ -134,7 +131,7 @@ func TestProdWalkerSkipsSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"keep.go"}) {
@@ -142,9 +139,9 @@ func TestProdWalkerSkipsSymlinks(t *testing.T) {
 	}
 }
 
-// TestProdWalkerPrunesGitignoredDirectories verifies a gitignored directory is
+// TestCollectFilesPrunesGitignoredDirectories verifies a gitignored directory is
 // not descended into, so an unreadable directory inside it cannot fail the walk.
-func TestProdWalkerPrunesGitignoredDirectories(t *testing.T) {
+func TestCollectFilesPrunesGitignoredDirectories(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	rootDir := t.TempDir()
 	testutil.CreateTestFile(t, rootDir, "keep.go", []byte("package main"))
@@ -156,7 +153,7 @@ func TestProdWalkerPrunesGitignoredDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{".gitignore", "keep.go"}) {
@@ -164,10 +161,10 @@ func TestProdWalkerPrunesGitignoredDirectories(t *testing.T) {
 	}
 }
 
-// TestProdWalkerNestedNegationReincludes verifies a deeper .gitignore's
+// TestCollectFilesNestedNegationReincludes verifies a deeper .gitignore's
 // "!pattern" re-includes a file a parent .gitignore ignores, as git does. The
 // parent rule used to win because any matching rule ignored the path.
-func TestProdWalkerNestedNegationReincludes(t *testing.T) {
+func TestCollectFilesNestedNegationReincludes(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	rootDir := t.TempDir()
 	testutil.CreateTestFile(t, rootDir, ".gitignore", []byte("*.log\n"))
@@ -177,7 +174,7 @@ func TestProdWalkerNestedNegationReincludes(t *testing.T) {
 	testutil.CreateTestFile(t, sub, "other.log", []byte("dropped"))
 	testutil.CreateTestFile(t, rootDir, "root.log", []byte("dropped"))
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	want := []string{".gitignore", "sub/.gitignore", "sub/keep.log"}
@@ -186,11 +183,11 @@ func TestProdWalkerNestedNegationReincludes(t *testing.T) {
 	}
 }
 
-// TestProdWalkerUnreadableIgnoreFile verifies an ignore file that cannot be read
+// TestCollectFilesUnreadableIgnoreFile verifies an ignore file that cannot be read
 // is never treated as absent: below the root its directory is skipped, at the
 // root the walk fails. It used to be ignored, so the files it excluded were
 // collected.
-func TestProdWalkerUnreadableIgnoreFile(t *testing.T) {
+func TestCollectFilesUnreadableIgnoreFile(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can read mode-000 files")
 	}
@@ -206,7 +203,7 @@ func TestProdWalkerUnreadableIgnoreFile(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+		found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 		testutil.MustSucceed(t, err, "walking directory")
 		if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"keep.go"}) {
 			t.Errorf("expected only keep.go, got %v", got)
@@ -221,14 +218,14 @@ func TestProdWalkerUnreadableIgnoreFile(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+		_, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 		testutil.AssertErrorContains(t, err, "cannot read ignore file", "walking with unreadable root .gitignore")
 	})
 }
 
-// TestProdWalkerSkipsUnreadableSubdirectory verifies an unreadable directory
+// TestCollectFilesSkipsUnreadableSubdirectory verifies an unreadable directory
 // that is not ignored is skipped instead of aborting the whole walk.
-func TestProdWalkerSkipsUnreadableSubdirectory(t *testing.T) {
+func TestCollectFilesSkipsUnreadableSubdirectory(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can read mode-000 directories")
 	}
@@ -240,7 +237,7 @@ func TestProdWalkerSkipsUnreadableSubdirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"keep.go"}) {
@@ -248,17 +245,17 @@ func TestProdWalkerSkipsUnreadableSubdirectory(t *testing.T) {
 	}
 }
 
-// TestProdWalkerExcludesPaths verifies excluded absolute paths (the output
+// TestCollectFilesExcludesPaths verifies excluded absolute paths (the output
 // file) are not returned, so a re-run does not ingest its own previous output.
-func TestProdWalkerExcludesPaths(t *testing.T) {
+func TestCollectFilesExcludesPaths(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	rootDir := t.TempDir()
 	testutil.CreateTestFile(t, rootDir, "keep.go", []byte("package main"))
 	testutil.CreateTestFile(t, rootDir, "out.json", []byte("{}"))
 
-	found, err := fileproc.NewProdWalker(
-		fileproc.WalkOptions{Exclude: []string{filepath.Join(rootDir, "out.json")}},
-	).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(
+		rootDir, fileproc.WalkOptions{Exclude: []string{filepath.Join(rootDir, "out.json")}},
+	)
 	testutil.MustSucceed(t, err, "walking directory")
 
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"keep.go"}) {
@@ -266,10 +263,31 @@ func TestProdWalkerExcludesPaths(t *testing.T) {
 	}
 }
 
-// TestProdWalkerSkipsSensitiveFiles verifies credential files are left out and
+// TestCollectFilesExcludesRelativeAndMissingPaths verifies an excluded path
+// given relative to the working directory is matched, and that one which does
+// not exist yet (a first run's output) or is empty is ignored instead of
+// failing the walk. collectFiles passes -destination as the user wrote it.
+func TestCollectFilesExcludesRelativeAndMissingPaths(t *testing.T) {
+	testutil.ResetConfig(t, "")
+	rootDir := t.TempDir()
+	testutil.CreateTestFile(t, rootDir, "keep.go", []byte("package main"))
+	testutil.CreateTestFile(t, rootDir, "out.json", []byte("{}"))
+	t.Chdir(rootDir)
+
+	found, _, err := fileproc.CollectFiles(
+		rootDir, fileproc.WalkOptions{Exclude: []string{"out.json", "not-yet.md", ""}},
+	)
+	testutil.MustSucceed(t, err, "walking directory")
+
+	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"keep.go"}) {
+		t.Errorf("expected only keep.go, got %v", got)
+	}
+}
+
+// TestCollectFilesSkipsSensitiveFiles verifies credential files are left out and
 // counted by default and kept with IncludeSensitive. They used to reach the
 // LLM-bound output whenever a .gitignore did not happen to cover them.
-func TestProdWalkerSkipsSensitiveFiles(t *testing.T) {
+func TestCollectFilesSkipsSensitiveFiles(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	rootDir := t.TempDir()
 	sensitive := []string{".env", ".env.local", "server.key", "cert.pem", "id_rsa", "id_ed25519.pub", ".npmrc"}
@@ -277,28 +295,27 @@ func TestProdWalkerSkipsSensitiveFiles(t *testing.T) {
 		testutil.CreateTestFile(t, rootDir, name, []byte("x"))
 	}
 
-	w := fileproc.NewProdWalker(fileproc.WalkOptions{})
-	found, err := w.Walk(rootDir)
+	found, skipped, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"main.go"}) {
 		t.Errorf("expected only main.go, got %v", got)
 	}
-	if w.Skipped() != len(sensitive) {
-		t.Errorf("Skipped() = %d, want %d", w.Skipped(), len(sensitive))
+	if skipped != len(sensitive) {
+		t.Errorf("skipped = %d, want %d", skipped, len(sensitive))
 	}
 
-	found, err = fileproc.NewProdWalker(fileproc.WalkOptions{IncludeSensitive: true}).Walk(rootDir)
+	found, _, err = fileproc.CollectFiles(rootDir, fileproc.WalkOptions{IncludeSensitive: true})
 	testutil.MustSucceed(t, err, "walking directory with IncludeSensitive")
 	if len(found) != len(sensitive)+1 {
 		t.Errorf("IncludeSensitive: got %d files, want %d", len(found), len(sensitive)+1)
 	}
 }
 
-// TestProdWalkerAlwaysSkipsVCSDirectories verifies .git stays excluded when the
+// TestCollectFilesAlwaysSkipsVCSDirectories verifies .git stays excluded when the
 // user replaces ignoreDirectories. .git used to be an entry of the replaceable
 // default list, so adding one directory re-included .git/config and its
 // token-bearing remote URLs.
-func TestProdWalkerAlwaysSkipsVCSDirectories(t *testing.T) {
+func TestCollectFilesAlwaysSkipsVCSDirectories(t *testing.T) {
 	testutil.SetConfigKeys(t, map[string]any{"ignoreDirectories": []string{"secrets"}})
 	rootDir := t.TempDir()
 	testutil.CreateTestFile(t, rootDir, "main.go", []byte("package main"))
@@ -307,33 +324,33 @@ func TestProdWalkerAlwaysSkipsVCSDirectories(t *testing.T) {
 		testutil.CreateTestFile(t, dir, "config", []byte("[remote]"))
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"main.go"}) {
 		t.Errorf("expected only main.go, got %v", got)
 	}
 }
 
-// TestProdWalkerTrimsIgnoredDirectoryNames verifies an ignoreDirectories entry
+// TestCollectFilesTrimsIgnoredDirectoryNames verifies an ignoreDirectories entry
 // with surrounding spaces, which validation accepts after trimming, still
 // matches the directory.
-func TestProdWalkerTrimsIgnoredDirectoryNames(t *testing.T) {
+func TestCollectFilesTrimsIgnoredDirectoryNames(t *testing.T) {
 	testutil.SetConfigKeys(t, map[string]any{"ignoreDirectories": []string{" skipme "}})
 	rootDir := t.TempDir()
 	testutil.CreateTestFile(t, rootDir, "main.go", []byte("package main"))
 	testutil.CreateTestFile(t, testutil.CreateTestDirectory(t, rootDir, "skipme"), "a.go", []byte("package a"))
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"main.go"}) {
 		t.Errorf("expected only main.go, got %v", got)
 	}
 }
 
-// TestProdWalkerExcludesByIdentity verifies the output file is excluded when
+// TestCollectFilesExcludesByIdentity verifies the output file is excluded when
 // the source is walked through a symlinked root and the destination is named by
 // its real path, so the two path strings differ.
-func TestProdWalkerExcludesByIdentity(t *testing.T) {
+func TestCollectFilesExcludesByIdentity(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	base := t.TempDir()
 	realDir := testutil.CreateTestDirectory(t, base, "real")
@@ -344,16 +361,16 @@ func TestProdWalkerExcludesByIdentity(t *testing.T) {
 		t.Skipf("symlinks unsupported: %v", err)
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{Exclude: []string{outPath}}).Walk(link)
+	found, _, err := fileproc.CollectFiles(link, fileproc.WalkOptions{Exclude: []string{outPath}})
 	testutil.MustSucceed(t, err, "walking symlinked root")
 	if got := relNames(t, link, found); !slices.Equal(got, []string{"keep.go"}) {
 		t.Errorf("expected only keep.go, got %v", got)
 	}
 }
 
-// TestProdWalkerSkipsFIFO verifies non-regular files are skipped: reading a
+// TestCollectFilesSkipsFIFO verifies non-regular files are skipped: reading a
 // FIFO blocks until a writer appears, which would hang a worker forever.
-func TestProdWalkerSkipsFIFO(t *testing.T) {
+func TestCollectFilesSkipsFIFO(t *testing.T) {
 	testutil.ResetConfig(t, "")
 	rootDir := t.TempDir()
 	testutil.CreateTestFile(t, rootDir, "keep.go", []byte("package main"))
@@ -361,7 +378,7 @@ func TestProdWalkerSkipsFIFO(t *testing.T) {
 		t.Skipf("mkfifo unsupported: %v", err)
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk(rootDir)
+	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
 	testutil.MustSucceed(t, err, "walking directory")
 
 	if got := relNames(t, rootDir, found); !slices.Equal(got, []string{"keep.go"}) {

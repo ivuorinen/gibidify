@@ -28,7 +28,9 @@ var sensitivePrefixes = []string{".env.", "id_rsa", "id_dsa", "id_ecdsa", "id_ed
 
 // WalkOptions configures a walk.
 type WalkOptions struct {
-	// Exclude lists absolute paths never returned, such as the output file.
+	// Exclude lists paths never returned, such as the output file. They are
+	// matched by file identity, so a relative path works, and one that does not
+	// exist (or is empty) excludes nothing.
 	Exclude []string
 	// IncludeSensitive keeps credential files (.env, *.pem, id_rsa, …) that
 	// are skipped by default.
@@ -40,10 +42,10 @@ type FileFilter struct {
 	ignoredDirs      map[string]bool
 	sizeLimit        int64
 	includeSensitive bool
-	excluded         map[string]struct{}
 	// excludedFiles holds the excluded paths that exist, compared by identity:
 	// a destination named through a symlinked root, a bind mount or a hard link
-	// has a different path string than the walker produces for it.
+	// has a different path string than the walker produces for it. A path that
+	// does not exist yet needs no entry, since the walk cannot meet it.
 	excludedFiles []os.FileInfo
 	// skipped counts files left out for size or as sensitive. The walk is
 	// single-goroutine, so it needs no synchronization.
@@ -51,13 +53,9 @@ type FileFilter struct {
 }
 
 // NewFileFilter creates a new file filter with current configuration.
-// Excluded paths are compared after filepath.Clean, and by file identity when
-// they exist.
 func NewFileFilter(opts WalkOptions) *FileFilter {
-	excluded := make(map[string]struct{}, len(opts.Exclude))
 	var excludedFiles []os.FileInfo
 	for _, p := range opts.Exclude {
-		excluded[filepath.Clean(p)] = struct{}{}
 		if info, err := os.Stat(p); err == nil {
 			excludedFiles = append(excludedFiles, info)
 		}
@@ -73,7 +71,6 @@ func NewFileFilter(opts WalkOptions) *FileFilter {
 		ignoredDirs:      ignoredDirs,
 		sizeLimit:        config.FileSizeLimit(),
 		includeSensitive: opts.IncludeSensitive,
-		excluded:         excluded,
 		excludedFiles:    excludedFiles,
 	}
 }
@@ -93,19 +90,15 @@ func (f *FileFilter) shouldSkipEntry(entry os.DirEntry, fullPath string, rules [
 		return f.shouldSkipDirectory(entry) || matchesIgnoreRules(fullPath, true, rules)
 	}
 
-	if !entry.Type().IsRegular() || f.isExcluded(entry, fullPath) || f.shouldSkipFile(entry, fullPath) {
+	if !entry.Type().IsRegular() || f.isExcluded(entry) || f.shouldSkipFile(entry, fullPath) {
 		return true
 	}
 
 	return matchesIgnoreRules(fullPath, false, rules)
 }
 
-// isExcluded reports whether the file is one of the excluded paths, by name or
-// by identity.
-func (f *FileFilter) isExcluded(entry os.DirEntry, fullPath string) bool {
-	if _, ok := f.excluded[fullPath]; ok {
-		return true
-	}
+// isExcluded reports whether the file is one of the excluded paths.
+func (f *FileFilter) isExcluded(entry os.DirEntry) bool {
 	if len(f.excludedFiles) == 0 {
 		return false
 	}

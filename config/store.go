@@ -199,7 +199,7 @@ func isKnownParent(path string) bool {
 }
 
 // GetInt returns key as an int.
-func GetInt(key string) int { return toInt(cfg.lookup(key)) }
+func GetInt(key string) int { return int(GetInt64(key)) }
 
 // GetInt64 returns key as an int64.
 func GetInt64(key string) int64 { return toInt64(cfg.lookup(key)) }
@@ -219,19 +219,8 @@ func GetStringMapString(key string) map[string]string {
 	return toStringMapString(cfg.lookup(key))
 }
 
-func toInt(v any) int {
-	switch n := v.(type) {
-	case int:
-		return n
-	case int64:
-		return int(n)
-	case float64:
-		return int(n)
-	default:
-		return 0
-	}
-}
-
+// toInt64 converts the integer forms a YAML decode or Set produces; anything
+// else reads as 0 (validateTypes reports a mistyped value).
 func toInt64(v any) int64 {
 	switch n := v.(type) {
 	case int64:

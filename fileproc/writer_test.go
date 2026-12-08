@@ -15,6 +15,13 @@ import (
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
+// outputData is the document every format writer produces, decoded in tests.
+type outputData struct {
+	Prefix string              `json:"prefix,omitempty" yaml:"prefix,omitempty"`
+	Suffix string              `json:"suffix,omitempty" yaml:"suffix,omitempty"`
+	Files  []fileproc.FileData `json:"files"            yaml:"files"`
+}
+
 // writeAll runs StartWriter over reqs and returns the output and writer error.
 func writeAll(t *testing.T, format, prefix, suffix string, reqs ...fileproc.WriteRequest) ([]byte, error) {
 	t.Helper()
@@ -81,12 +88,12 @@ func verifyValidOutput(t *testing.T, data []byte, format string) {
 	t.Helper()
 	switch format {
 	case "json":
-		var outStruct fileproc.OutputData
+		var outStruct outputData
 		if err := json.Unmarshal(data, &outStruct); err != nil {
 			t.Errorf("JSON unmarshal failed: %v", err)
 		}
 	case "yaml":
-		var outStruct fileproc.OutputData
+		var outStruct outputData
 		if err := yaml.Unmarshal(data, &outStruct); err != nil {
 			t.Errorf("YAML unmarshal failed: %v", err)
 		}
@@ -144,7 +151,7 @@ func TestStructuredOutputRoundTrips(t *testing.T) {
 				t.Fatalf(testutil.TestMsgUnexpectedError, err)
 			}
 
-			var out fileproc.OutputData
+			var out outputData
 			if err := unmarshal(data, &out); err != nil {
 				t.Fatalf("unmarshal failed: %v\n%s", err, data)
 			}
@@ -193,7 +200,7 @@ func TestJSONOutputKeepsNonUTF8Path(t *testing.T) {
 		t.Fatalf(testutil.TestMsgUnexpectedError, err)
 	}
 
-	var out fileproc.OutputData
+	var out outputData
 	if err := json.Unmarshal(data, &out); err != nil {
 		t.Fatalf("output is not valid JSON: %v\n%s", err, data)
 	}
@@ -243,11 +250,11 @@ func TestStartWriterReadOnlyFileReturnsError(t *testing.T) {
 // TestStartWriterDrainsAfterStartFailure guards against the deadlock where a
 // writer that failed before writing anything (an unwritable output file, or a
 // format it does not support) returned without reading writeCh, blocking every
-// producer. The error returned must be that first failure: writing on after it
-// would replace it with a later one, such as the final flush's.
+// producer. The failure must still be returned: for the read-only file it is
+// the write error naming that file.
 func TestStartWriterDrainsAfterStartFailure(t *testing.T) {
 	tests := []struct{ format, wantErr string }{
-		{"json", "failed to write JSON start"},
+		{"json", "readonly_out"},
 		{"invalid", "unsupported format: invalid"},
 	}
 	for _, tt := range tests {

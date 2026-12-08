@@ -81,7 +81,7 @@ func TestProcessInMemoryCanceledBeforeRead(t *testing.T) {
 	}
 }
 
-// cancelAfterFirstCheck is a context that reports nothing on its first Done
+// cancelAfterFirstCheck is a context that is not canceled on its first Err
 // call and is canceled on every later one, so the pre-read check passes and
 // the cancellation lands while the result is waiting to be sent.
 type cancelAfterFirstCheck struct {
@@ -90,15 +90,15 @@ type cancelAfterFirstCheck struct {
 	done  chan struct{}
 }
 
-func (c *cancelAfterFirstCheck) Done() <-chan struct{} {
+func (c *cancelAfterFirstCheck) Err() error {
 	if c.calls.Add(1) == 1 {
 		return nil
 	}
 
-	return c.done
+	return context.Canceled
 }
 
-func (*cancelAfterFirstCheck) Err() error { return context.Canceled }
+func (c *cancelAfterFirstCheck) Done() <-chan struct{} { return c.done }
 
 // TestProcessInMemoryCanceledWhileSending verifies a cancellation while the
 // output channel is full returns the cancellation instead of blocking.
@@ -135,7 +135,7 @@ func TestIsExcludedVanishedEntry(t *testing.T) {
 	}
 	f := &FileFilter{excludedFiles: []os.FileInfo{info}}
 
-	if f.isExcluded(infoErrEntry{name: "gone.go"}, filepath.Join(filepath.Dir(outPath), "gone.go")) {
+	if f.isExcluded(infoErrEntry{name: "gone.go"}) {
 		t.Fatal("isExcluded = true for an entry whose Info failed, want false")
 	}
 }

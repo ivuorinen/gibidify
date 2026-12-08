@@ -138,7 +138,7 @@ func requireConfigError(t *testing.T, err error, want string) *shared.Structured
 func TestLoadConfigInvalidValueFails(t *testing.T) {
 	_, err := loadWithConfig(t, "fileSizeLimit: 100\nignoreDirectories:\n- node_modules\n- \"\"\n")
 
-	structErr := requireConfigError(t, err, "fileSizeLimit (100) is below minimum")
+	structErr := requireConfigError(t, err, "fileSizeLimit (100) must be at least 1024")
 	if !strings.HasSuffix(structErr.FilePath, filepath.Join(shared.AppName, "config.yaml")) {
 		t.Errorf("FilePath = %q, want the loaded config file", structErr.FilePath)
 	}
