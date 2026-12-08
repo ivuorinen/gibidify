@@ -1,7 +1,6 @@
 package config_test
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -103,15 +102,10 @@ func loadWithConfig(t *testing.T, content string) (string, error) {
 // captureWarnings runs fn with the logger at warn level writing to a buffer.
 func captureWarnings(t *testing.T, fn func()) string {
 	t.Helper()
-	var buf bytes.Buffer
-	logger := shared.GetLogger()
-	logger.SetLevel(shared.LogLevelWarn)
-	origOutput := logger.Output()
-	logger.SetOutput(&buf)
-	t.Cleanup(func() { logger.SetOutput(origOutput) })
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 	fn()
 
-	return buf.String()
+	return logs.String()
 }
 
 // requireConfigError fails the test unless err is a configuration

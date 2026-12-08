@@ -303,9 +303,9 @@ func TestRunFailsOnInvalidConfig(t *testing.T) {
 
 // TestRunLogLevel tests the log level setting in run().
 func TestRunLogLevel(t *testing.T) {
-	// Suppress logs for cleaner test output
-	restoreLogs := testutil.SuppressLogs(t)
-	defer restoreLogs()
+	// Captured rather than suppressed: CaptureLogs also puts back the warn
+	// level the debug case leaves behind.
+	testutil.CaptureLogs(t, shared.LogLevelWarn)
 
 	// Save original args
 	oldArgs := os.Args
@@ -352,4 +352,29 @@ func TestRunLogLevel(t *testing.T) {
 			testutil.AssertNoError(t, err, "run() with log level "+tt.logLevel)
 		})
 	}
+}
+
+// TestRunLogsFlagsAtDebug verifies run logs the effective flags at debug once
+// the level is set, including values ParseFlags filled in such as the default
+// concurrency, so a debug log records what the run was asked to do.
+func TestRunLogsFlagsAtDebug(t *testing.T) {
+	t.Cleanup(testutil.SuppressAllOutput(t))
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Cleanup(config.Reset)
+
+	srcDir := t.TempDir()
+	testutil.CreateTestFile(t, srcDir, testutil.TestFileGo, []byte(testutil.LiteralPackageMain))
+	dest := filepath.Join(t.TempDir(), "out.md")
+
+	oldArgs := os.Args
+	defer func() { os.Args = oldArgs }()
+	os.Args = []string{
+		"gibidify", testutil.TestCLIFlagSource, srcDir, testutil.TestCLIFlagDestination, dest,
+		"-log-level", "debug", testutil.TestCLIFlagNoUI,
+	}
+
+	testutil.AssertNoError(t, run(context.Background()), "run()")
+	testutil.AssertLogged(t, logs, shared.LogLevelDebug, "Flags: {SourceDir:"+srcDir+" Destination:"+dest)
+	testutil.AssertLogged(t, logs, shared.LogLevelDebug, " Concurrency:")
 }

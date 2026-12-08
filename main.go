@@ -98,6 +98,9 @@ func run(ctx context.Context) error {
 
 	// ParseFlags validated the name; SetLevel maps it.
 	shared.GetLogger().SetLevel(shared.LogLevel(flags.LogLevel))
+	// Logged here, not in ParseFlags, because the level is only now set. It
+	// records the values ParseFlags filled in (destination, concurrency) too.
+	shared.GetLogger().Debugf("Flags: %+v", *flags)
 
 	// A broken config aborts the run: continuing on defaults would drop the
 	// user's exclusions and send the files they excluded to the output.

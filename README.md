@@ -62,7 +62,9 @@ Flags:
 - `--verbose`: shorthand for `--log-level info` (an explicit `--log-level`
   wins).
 - `--log-level`: set log level (default: warn; accepted values: debug, info,
-  warn, error).
+  warn, error). `debug` names the rule that dropped each skipped file (for an
+  ignore file as `file:line:pattern`, like `git check-ignore -v`), each file
+  read with its size, and how the output file was written.
 - `--include-sensitive`: keep credential files that are skipped by default (see
   below).
 - `--version`: print version information and exit.

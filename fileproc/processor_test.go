@@ -108,11 +108,7 @@ func TestProcessorSkipsBinaryContent(t *testing.T) {
 // unparseable document.
 func TestProcessorReplacesInvalidUTF8(t *testing.T) {
 	testutil.ResetConfig(t, "")
-	var logs strings.Builder
-	logger := shared.GetLogger()
-	origOutput := logger.Output()
-	logger.SetOutput(&logs)
-	t.Cleanup(func() { logger.SetOutput(origOutput) })
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 
 	tmpDir := t.TempDir()
 	latin1 := filepath.Join(tmpDir, "latin1.txt")

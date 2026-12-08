@@ -63,7 +63,9 @@ assertions
 ## Development Patterns
 
 **Logging**: Use `shared.GetLogger()` for all logging (stdlib `log/slog`
-backend). Default level `warn`, set via `--log-level` flag
+backend). Default level `warn`, set via `--log-level` flag. Warn is for what
+the user may not expect (a file they want left out); Debug explains decisions
+taken as configured (each skip reason, file read, output step)
 **Error Handling**: Use `shared.WrapError` family for structured errors with
 context
 **File reading**: Files are buffered whole, capped at `fileSizeLimit`
