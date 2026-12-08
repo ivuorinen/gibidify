@@ -16,12 +16,10 @@ MISE := mise exec --
 
 LDFLAGS    := -s -w
 LOCAL_PKG  := github.com/ivuorinen/gibidify
-# yamllint and markdownlint-cli2 ignore .gitignore, so they get the files git would track
+# yamllint ignores .gitignore, so it gets the files git would track
 # (wildcard drops paths deleted from the worktree but still in the index).
 # .mise/locks/ holds mise's generated dependency locks.
 YAML_FILES  = $(filter-out .mise/%,$(wildcard $(shell git ls-files --cached --others --exclude-standard '*.yml' '*.yaml')))
-# The findings INDEX.md is generated (findings.py index) with fixed-width paths.
-MD_FILES    = $(filter-out docs/audit/findings/INDEX.md,$(wildcard $(shell git ls-files --cached --others --exclude-standard '*.md')))
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -80,15 +78,14 @@ lint-yaml: ## Run only YAML formatter check (yamlfmt -lint)
 lint-yamllint: ## Run yamllint in strict mode
 	$(MISE) yamllint --strict $(YAML_FILES)
 
-lint-actions: ## Run GitHub Actions linters (actionlint + zizmor)
-	$(MISE) actionlint .github/workflows/*.yml
-	$(MISE) zizmor --no-progress .github
+lint-actions: ## Run GitHub Actions linter (jactionlint; warnings fail too)
+	$(MISE) jactionlint --strict-exit
 
 lint-make: ## Run only Makefile linter (checkmake)
 	$(MISE) checkmake --config=.checkmake Makefile
 
-lint-md: ## Run only Markdown linter (markdownlint-cli2)
-	$(MISE) markdownlint-cli2 $(MD_FILES)
+lint-md: ## Run only Markdown linter (rumdl; reads .gitignore and .rumdl.toml)
+	$(MISE) rumdl check .
 
 lint-shell: ## Check shell script formatting (shfmt)
 	$(MISE) shfmt -d .

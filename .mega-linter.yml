@@ -22,6 +22,12 @@ DISABLE_LINTERS:
   - REPOSITORY_TRIVY
   - GO_GOLANGCI_LINT
   - YAML_PRETTIER
-
-ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES:
-  - GITHUB_TOKEN
+  # jactionlint (security.yml, `make lint-actions`) replaces both.
+  - ACTION_ACTIONLINT
+  - ACTION_ZIZMOR
+  # MARKDOWN_RUMDL, configured by .rumdl.toml, replaces it.
+  - MARKDOWN_MARKDOWNLINT
+  # No infrastructure-as-code here. Its other surfaces are covered: the
+  # Dockerfiles by trivy (`make lint-docker`) and hadolint, the workflows by
+  # jactionlint.
+  - REPOSITORY_CHECKOV

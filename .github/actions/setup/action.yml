@@ -1,6 +1,11 @@
 ---
 name: "Setup Go"
 description: "Reusable action to set up Go from go.mod"
+inputs:
+  cache:
+    description: "Restore and save the Go module and build cache. Release jobs pass false."
+    required: false
+    default: "true"
 runs:
   using: "composite"
   steps:
@@ -8,4 +13,4 @@ runs:
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: "go.mod"
-        cache: true
+        cache: ${{ inputs.cache }}
