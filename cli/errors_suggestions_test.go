@@ -55,7 +55,7 @@ var suggestionCases = []struct {
 	{
 		name:    "processing other code",
 		errType: shared.ErrorTypeProcessing,
-		code:    shared.CodeProcessingEncode,
+		code:    "OTHER",
 		want:    []string{"Try reducing concurrency: -concurrency 1", "system resources"},
 		notWant: "not corrupted",
 	},

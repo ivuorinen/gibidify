@@ -381,7 +381,7 @@ func BenchmarkProcessorConcurrent(b *testing.B) {
 
 	// Create multiple test files
 	testFiles := make([]string, 10)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		testFiles[i] = filepath.Join(tmpDir, fmt.Sprintf("bench_concurrent_%d.go", i))
 		content := strings.Repeat(fmt.Sprintf("// Concurrent file %d content\n", i), 50)
 		if err := os.WriteFile(testFiles[i], []byte(content), 0o600); err != nil {

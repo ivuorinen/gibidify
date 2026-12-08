@@ -166,8 +166,7 @@ func assertReadError(t *testing.T, err error) {
 	if strings.Contains(msg, "no config file found") {
 		t.Errorf("read failure misreported as a missing file: %q", msg)
 	}
-	var pathErr *os.PathError
-	if !errors.As(err, &pathErr) {
+	if _, ok := errors.AsType[*os.PathError](err); !ok {
 		t.Errorf("error %v does not wrap the underlying *os.PathError", err)
 	}
 }

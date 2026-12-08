@@ -38,13 +38,15 @@ import (
 )
 
 // RunIsolated runs m with XDG_CONFIG_HOME and HOME pointed at an empty
-// temporary directory and is meant to be the whole body of a package's
-// TestMain. config.LoadConfig searches both, so without it the suite read the
-// developer's own ~/.config/gibidify/config.yaml: a valid restrictive config
-// failed 11 tests, and a passing run tested that config instead of the defaults.
-// Tests that need a config file still pass their own path, which is searched
-// first.
-func RunIsolated(m *testing.M) {
+// temporary directory, removes the directory, and returns m.Run's exit code.
+// A package's whole TestMain is `os.Exit(testutil.RunIsolated(m))`: gobco
+// (`make test-branch-coverage`) only handles a TestMain that calls os.Exit, and
+// calling it here would skip the deferred removal. config.LoadConfig searches
+// both variables, so without this the suite read the developer's own
+// ~/.config/gibidify/config.yaml: a valid restrictive config failed 11 tests,
+// and a passing run tested that config instead of the defaults. Tests that need
+// a config file still pass their own path, which is searched first.
+func RunIsolated(m *testing.M) int {
 	dir, err := os.MkdirTemp("", "gibidify-test-home-*")
 	if err != nil {
 		panic("creating isolated config home: " + err.Error())
@@ -55,14 +57,13 @@ func RunIsolated(m *testing.M) {
 		}
 	}()
 
+	// os.Setenv fails only for an empty key or a key or value holding '=' or
+	// NUL: never for these constant keys and a MkdirTemp path.
 	for _, key := range []string{"XDG_CONFIG_HOME", "HOME"} {
-		if err := os.Setenv(key, dir); err != nil {
-			panic("setting " + key + ": " + err.Error())
-		}
+		_ = os.Setenv(key, dir)
 	}
 
-	// TestMain returning hands m.Run's result to os.Exit.
-	m.Run()
+	return m.Run()
 }
 
 // SuppressLogs suppresses logger output during testing to keep test output clean.
@@ -111,9 +112,7 @@ func SuppressAllOutput(t testing.TB) OutputRestoreFunc {
 	// Return restore function
 	return func() {
 		// Close devNull first
-		if devNull != nil {
-			_ = devNull.Close() // Ignore close errors in cleanup
-		}
+		_ = devNull.Close() // Ignore close errors in cleanup
 
 		// Restore original outputs
 		os.Stdout = originalStdout

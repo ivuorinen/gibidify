@@ -55,8 +55,7 @@ func BenchmarkCreateTestFile(b *testing.B) {
 	tempDir := b.TempDir()
 	content := []byte("benchmark content")
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		// Use a unique filename for each iteration to avoid conflicts
 		filename := "bench" + string(rune(i%26+'a')) + ".txt"
 		filePath := filepath.Join(tempDir, filename)
@@ -69,8 +68,7 @@ func BenchmarkCreateTestFile(b *testing.B) {
 func BenchmarkCreateTestFiles(b *testing.B) {
 	tempDir := b.TempDir()
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		// Create specs with unique names for each iteration
 		specs := []FileSpec{
 			{Name: "file1_" + string(rune(i%26+'a')) + ".txt", Content: "content1"},
@@ -91,8 +89,7 @@ func BenchmarkVerifyContentContains(b *testing.B) {
 	content := strings.Repeat("test content with various words ", 100)
 	expected := []string{"test", "content", "various", "words"}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		// We can't use the actual function in benchmark since it needs testing.T
 		// So we'll benchmark the core logic
 		for _, exp := range expected {

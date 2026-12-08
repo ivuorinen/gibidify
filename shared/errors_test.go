@@ -239,16 +239,14 @@ func BenchmarkLogErrorf(b *testing.B) {
 	logger.SetOutput(io.Discard)
 	defer logger.SetOutput(io.Discard)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		LogErrorf(err, "benchmark operation %d", i)
 	}
 }
 
 // BenchmarkLogErrorNil benchmarks LogError with nil error (no-op case).
 func BenchmarkLogErrorNil(b *testing.B) {
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		LogError("benchmark operation", nil)
 	}
 }

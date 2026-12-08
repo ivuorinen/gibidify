@@ -182,6 +182,26 @@ func TestJSONOutputKeepsHTMLCharacters(t *testing.T) {
 	}
 }
 
+// TestJSONOutputKeepsNonUTF8Path verifies a file whose name is not valid UTF-8,
+// which Linux file systems allow, is still written to the JSON output with the
+// invalid byte replaced by U+FFFD. The JSON writer treats encoding as
+// infallible; an encoder that rejected such a string would drop the file.
+func TestJSONOutputKeepsNonUTF8Path(t *testing.T) {
+	data, err := writeAll(t, "json", "", "",
+		fileproc.WriteRequest{Path: "bad\xffname.go", Content: testutil.LiteralPackageMain})
+	if err != nil {
+		t.Fatalf(testutil.TestMsgUnexpectedError, err)
+	}
+
+	var out fileproc.OutputData
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", err, data)
+	}
+	assertFilesEqual(t, out.Files, []fileproc.WriteRequest{
+		{Path: "bad�name.go", Content: testutil.LiteralPackageMain},
+	})
+}
+
 // assertFilesEqual checks parsed output files match the requests exactly, in order.
 func assertFilesEqual(t *testing.T, got []fileproc.FileData, want []fileproc.WriteRequest) {
 	t.Helper()
@@ -221,8 +241,27 @@ func TestStartWriterReadOnlyFileReturnsError(t *testing.T) {
 }
 
 // TestStartWriterDrainsAfterStartFailure guards against the deadlock where a
-// failed Start returned without reading writeCh, blocking every producer.
+// writer that failed before writing anything (an unwritable output file, or a
+// format it does not support) returned without reading writeCh, blocking every
+// producer. The error returned must be that first failure: writing on after it
+// would replace it with a later one, such as the final flush's.
 func TestStartWriterDrainsAfterStartFailure(t *testing.T) {
+	tests := []struct{ format, wantErr string }{
+		{"json", "failed to write JSON start"},
+		{"invalid", "unsupported format: invalid"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.format, func(t *testing.T) { requireDrainsAfterFailure(t, tt.format, tt.wantErr) })
+	}
+}
+
+// requireDrainsAfterFailure runs StartWriter in format against a read-only
+// output file while a producer sends on an unbuffered channel, and fails if the
+// producer is left blocked or StartWriter does not return an error containing
+// wantErr. The prefix is larger than the writer's output buffer, so Start's
+// write reaches the file and fails there, not at the final flush.
+func requireDrainsAfterFailure(t *testing.T, format, wantErr string) {
+	t.Helper()
 	outPath := filepath.Join(t.TempDir(), "readonly_out")
 	if err := os.WriteFile(outPath, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -243,17 +282,16 @@ func TestStartWriterDrainsAfterStartFailure(t *testing.T) {
 		}
 	}()
 
+	prefix := strings.Repeat("p", 1<<20)
 	writerErr := make(chan error, 1)
-	go func() { writerErr <- fileproc.StartWriter(outFile, writeCh, "json", "PREFIX", "SUFFIX") }()
+	go func() { writerErr <- fileproc.StartWriter(outFile, writeCh, format, prefix, "SUFFIX") }()
 
 	select {
 	case <-producerDone:
 	case <-time.After(5 * time.Second):
 		t.Fatal("producer blocked: writer stopped draining after Start failed")
 	}
-	if err := <-writerErr; err == nil {
-		t.Fatal(testutil.TestMsgExpectedError)
-	}
+	testutil.AssertErrorContains(t, <-writerErr, wantErr, "StartWriter")
 }
 
 // TestMarkdownWriterSpecialCharacters verifies unusual paths and content are written.

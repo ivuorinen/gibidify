@@ -66,31 +66,16 @@ func StartWriter(outFile *os.File, writeCh <-chan WriteRequest, format, prefix, 
 			return NewYAMLWriter(w)
 		})
 	default:
-		// Through runFormatWriter so the channel is drained the same way.
-		return runFormatWriter(outFile, writeCh, prefix, suffix, func(io.Writer) FormatWriter {
-			return unsupportedFormatWriter{format: format}
-		})
+		// Drained for the same reason runFormatWriter drains after a failure.
+		for range writeCh {
+		}
+
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation,
+			shared.CodeValidationFormat,
+			"unsupported format: "+format,
+			"",
+			map[string]any{"format": format},
+		)
 	}
 }
-
-// unsupportedFormatWriter fails at Start, writing nothing.
-type unsupportedFormatWriter struct {
-	format string
-}
-
-// Start reports the unsupported format.
-func (w unsupportedFormatWriter) Start(_, _ string) error {
-	return shared.NewStructuredError(
-		shared.ErrorTypeValidation,
-		shared.CodeValidationFormat,
-		"unsupported format: "+w.format,
-		"",
-		map[string]any{"format": w.format},
-	)
-}
-
-// WriteFile is never called: runFormatWriter stops writing after Start fails.
-func (unsupportedFormatWriter) WriteFile(WriteRequest) error { return nil }
-
-// Close is never called: runFormatWriter skips Close after Start fails.
-func (unsupportedFormatWriter) Close() error { return nil }

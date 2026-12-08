@@ -373,8 +373,7 @@ func BenchmarkLoggerInfo(b *testing.B) {
 	logger.SetOutput(io.Discard)
 	logger.SetLevel(LogLevelInfo)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		logger.Infof("benchmark message")
 	}
 }
@@ -389,8 +388,7 @@ func BenchmarkLoggerWithFields(b *testing.B) {
 		"iteration": 0,
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		fields["iteration"] = i
 		logger.WithFields(fields).Infof("benchmark message")
 	}

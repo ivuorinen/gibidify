@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"os"
 	"testing"
 
 	"github.com/ivuorinen/gibidify/testutil"
@@ -10,5 +11,5 @@ import (
 // It lives in the external test package: the internal one cannot import
 // testutil, which imports config.
 func TestMain(m *testing.M) {
-	testutil.RunIsolated(m)
+	os.Exit(testutil.RunIsolated(m))
 }

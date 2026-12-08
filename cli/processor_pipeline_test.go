@@ -139,7 +139,7 @@ func TestProcessOutputOrderIsDeterministic(t *testing.T) {
 	for i := range 200 {
 		name := fmt.Sprintf("f%03d.go", i)
 		want = append(want, name)
-		testutil.CreateTestFile(t, src, name, []byte(fmt.Sprintf("package p // %d\n", i)))
+		testutil.CreateTestFile(t, src, name, fmt.Appendf(nil, "package p // %d\n", i))
 	}
 	dest := filepath.Join(t.TempDir(), "out.json")
 

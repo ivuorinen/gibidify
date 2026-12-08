@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -166,6 +168,36 @@ func TestErrorFormatterFormatError(t *testing.T) {
 				if !strings.Contains(outputStr, expected) {
 					t.Errorf(testutil.TestMsgOutputMissingSubstring, expected, outputStr)
 				}
+			}
+		})
+	}
+}
+
+// TestFormatErrorTypeLine verifies the "Type: …, Code: …" line is printed when
+// a structured error has a type or a code, and left out when it has neither,
+// where it would only read "Type: Unknown, Code: ".
+func TestFormatErrorTypeLine(t *testing.T) {
+	tests := []struct {
+		name string
+		err  *shared.StructuredError
+		want string // the expected line; empty for none
+	}{
+		{"neither", &shared.StructuredError{Message: "failed"}, ""},
+		{"code only", &shared.StructuredError{Code: "X", Message: "failed"}, "Type: Unknown, Code: X"},
+		{"type only", &shared.StructuredError{Type: shared.ErrorTypeIO, Message: "failed"}, "Type: IO, Code: "},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ui, output := createTestUI()
+			NewErrorFormatter(ui).FormatError(tt.err)
+
+			got := output.String()
+			if tt.want == "" && strings.Contains(got, "Type:") {
+				t.Errorf("output has a type line, want none:\n%s", got)
+			}
+			if tt.want != "" && !strings.Contains(got, tt.want) {
+				t.Errorf(testutil.TestMsgOutputMissingSubstring, tt.want, got)
 			}
 		})
 	}
@@ -361,8 +393,7 @@ func TestMissingSourceError(t *testing.T) {
 	}
 
 	// Test type assertion
-	var cliErr *MissingSourceError
-	if !errors.As(err, &cliErr) {
+	if _, ok := errors.AsType[*MissingSourceError](err); !ok {
 		t.Error("NewCLIMissingSourceError() did not return *MissingSourceError type")
 	}
 }
@@ -554,6 +585,31 @@ func TestErrorFormatterSuggestPathResolution(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestSuggestPathResolutionWithoutWorkingDirectory verifies that when the
+// working directory has been removed, so a relative path has no absolute form,
+// the suggestion leaves out the "Try:" line instead of printing an empty path.
+func TestSuggestPathResolutionWithoutWorkingDirectory(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	if err := os.Mkdir(gone, testutil.TestDirPermission); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(gone)
+	if err := os.Remove(gone); err != nil {
+		t.Skipf("cannot remove the working directory on this platform: %v", err)
+	}
+
+	ui, output := createTestUI()
+	NewErrorFormatter(ui).suggestPathResolution("relative/file.txt")
+
+	got := output.String()
+	if !strings.Contains(got, testutil.TestSuggestUseAbsolutePath) {
+		t.Errorf(testutil.TestMsgOutputMissingSubstring, testutil.TestSuggestUseAbsolutePath, got)
+	}
+	if strings.Contains(got, "Try:") {
+		t.Errorf("output suggests a path although none could be resolved:\n%s", got)
 	}
 }
 

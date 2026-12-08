@@ -84,10 +84,7 @@ func codeFence(content string) string {
 		run = 0
 	}
 
-	n := longest + 1
-	if n < 3 {
-		n = 3
-	}
+	n := max(longest+1, 3)
 
 	return strings.Repeat("`", n)
 }
