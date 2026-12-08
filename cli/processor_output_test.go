@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -12,20 +11,6 @@ import (
 	"github.com/ivuorinen/gibidify/shared"
 	"github.com/ivuorinen/gibidify/testutil"
 )
-
-// captureLogs sends the shared logger's warn-and-above output to a buffer for
-// the test.
-func captureLogs(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	buf := &bytes.Buffer{}
-	logger := shared.GetLogger()
-	logger.SetLevel(shared.LogLevelWarn)
-	origOutput := logger.Output()
-	logger.SetOutput(buf)
-	t.Cleanup(func() { logger.SetOutput(origOutput) })
-
-	return buf
-}
 
 // assertErrorCode fails the test unless err is a StructuredError with code.
 func assertErrorCode(t *testing.T, err error, code string) {
@@ -106,7 +91,7 @@ func TestValidateFileCollectionTotalSize(t *testing.T) {
 // after collection does not fail pre-validation but is reported.
 func TestValidateFileCollectionUnstattableFile(t *testing.T) {
 	testutil.SetConfigKeys(t, nil)
-	logs := captureLogs(t)
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 	dir := t.TempDir()
 	files := []string{testutil.CreateTestFile(t, dir, "a.txt", []byte("x")), filepath.Join(dir, "gone.txt")}
 

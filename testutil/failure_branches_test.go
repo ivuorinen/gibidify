@@ -1,6 +1,7 @@
 package testutil
 
 import (
+	"bytes"
 	"fmt"
 	"path/filepath"
 	"runtime"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ivuorinen/gibidify/config"
+	"github.com/ivuorinen/gibidify/shared"
 )
 
 // fakeTB records the Helper, Errorf and Fatalf calls a helper makes. Every
@@ -119,6 +121,12 @@ var helperFailureCases = []helperFailureCase{
 	{"AssertErrorContains mismatch", func(tb testing.TB) {
 		AssertErrorContains(tb, ErrTestError, "needle", TestCaseTestOperation)
 	}, false, `should contain "needle"`},
+	{"AssertLogged missing line", func(tb testing.TB) {
+		AssertLogged(tb, bytes.NewBufferString("level=debug msg=other\n"), shared.LogLevelDebug, "needle")
+	}, false, `no debug log line containing "needle"`},
+	{"AssertLogged wrong level", func(tb testing.TB) {
+		AssertLogged(tb, bytes.NewBufferString("level=info msg=needle\n"), shared.LogLevelDebug, "needle")
+	}, false, `no debug log line containing "needle"`},
 }
 
 // TestHelperFailureBranches verifies each helper reports its failure through

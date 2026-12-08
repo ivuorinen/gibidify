@@ -26,6 +26,7 @@
 package testutil
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -79,6 +80,25 @@ func SuppressLogs(t testing.TB) func() {
 	return func() {
 		logger.SetOutput(previous)
 	}
+}
+
+// CaptureLogs sends the shared logger's output at level and above to the
+// returned buffer until the test ends. It then restores the previous writer
+// and the default warn level: the logger cannot report its current level, and
+// a level left at debug would print every later test's debug lines.
+func CaptureLogs(t testing.TB, level shared.LogLevel) *bytes.Buffer {
+	t.Helper()
+	logs := &bytes.Buffer{}
+	logger := shared.GetLogger()
+	previous := logger.Output()
+	logger.SetOutput(logs)
+	logger.SetLevel(level)
+	t.Cleanup(func() {
+		logger.SetOutput(previous)
+		logger.SetLevel(shared.LogLevelWarn)
+	})
+
+	return logs
 }
 
 // OutputRestoreFunc represents a function that restores output after suppression.
@@ -325,4 +345,17 @@ func AssertErrorContains(t testing.TB, err error, expectedSubstring, operation s
 	if !strings.Contains(err.Error(), expectedSubstring) {
 		t.Errorf("Operation %s error %q should contain %q", operation, err.Error(), expectedSubstring)
 	}
+}
+
+// AssertLogged fails the test unless logs, as collected by CaptureLogs, holds a
+// line at level containing want. The level is checked on the same line, so a
+// message logged at the wrong level does not pass.
+func AssertLogged(t testing.TB, logs *bytes.Buffer, level shared.LogLevel, want string) {
+	t.Helper()
+	for line := range strings.Lines(logs.String()) {
+		if strings.Contains(line, "level="+string(level)) && strings.Contains(line, want) {
+			return
+		}
+	}
+	t.Errorf("no %s log line containing %q in:\n%s", level, want, logs)
 }

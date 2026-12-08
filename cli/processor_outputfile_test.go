@@ -57,6 +57,35 @@ func TestProcessToDeviceWritesInPlace(t *testing.T) {
 	})
 }
 
+// TestOutputFileLogsAtDebug verifies how the output is written is logged at
+// debug: through a temporary file renamed over the destination, or directly to
+// a destination that cannot be replaced atomically.
+func TestOutputFileLogsAtDebug(t *testing.T) {
+	src := t.TempDir()
+	testutil.CreateTestFile(t, src, "a.go", []byte("package a\n"))
+
+	t.Run("regular destination", func(t *testing.T) {
+		dest := filepath.Join(t.TempDir(), "out.json")
+		tmpPrefix := filepath.Join(filepath.Dir(dest), ".out.json.")
+		logs := testutil.CaptureLogs(t, shared.LogLevelDebug)
+
+		testutil.AssertNoError(t, runWithTimeout(t, pipelineFlags(src, dest, 1)), "Process")
+
+		testutil.AssertLogged(t, logs, shared.LogLevelDebug, "Writing to temporary file "+tmpPrefix)
+		testutil.AssertLogged(t, logs, shared.LogLevelDebug, "Renamed "+tmpPrefix)
+		testutil.AssertLogged(t, logs, shared.LogLevelDebug, " to "+dest)
+	})
+
+	t.Run("device destination", func(t *testing.T) {
+		dest := devNull(t)
+		logs := testutil.CaptureLogs(t, shared.LogLevelDebug)
+
+		testutil.AssertNoError(t, runWithTimeout(t, pipelineFlags(src, dest, 1)), "Process")
+
+		testutil.AssertLogged(t, logs, shared.LogLevelDebug, "Writing directly to "+dest)
+	})
+}
+
 // TestCreateOutputFileDirectoryDestination verifies a directory destination is
 // reported as a create failure instead of being written into.
 func TestCreateOutputFileDirectoryDestination(t *testing.T) {
@@ -86,7 +115,7 @@ func TestOutputFileCommitRenameFailure(t *testing.T) {
 // TestOutputFileDiscardRemoveFailure verifies a temporary output that cannot be
 // removed is logged rather than silently kept.
 func TestOutputFileDiscardRemoveFailure(t *testing.T) {
-	logs := captureLogs(t)
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 	// A non-empty directory cannot be removed with os.Remove.
 	tmp := testutil.CreateTestDirectory(t, t.TempDir(), "partial")
 	testutil.CreateTestFile(t, tmp, "keep.txt", []byte("x"))

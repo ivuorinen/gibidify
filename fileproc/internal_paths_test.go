@@ -153,20 +153,20 @@ func TestTryLoadIgnoreFileStatError(t *testing.T) {
 	testutil.AssertErrorContains(t, err, "cannot read ignore file", "tryLoadIgnoreFile")
 }
 
-// TestMatchesIgnoreRulesSkipsUnrelatableBase verifies a rule whose base cannot
-// be related to the path has no opinion, so a matching pattern does not ignore it.
-func TestMatchesIgnoreRulesSkipsUnrelatableBase(t *testing.T) {
+// TestIgnoreReasonSkipsUnrelatableBase verifies a rule whose base cannot be
+// related to the path has no opinion, so a matching pattern does not ignore it.
+func TestIgnoreReasonSkipsUnrelatableBase(t *testing.T) {
 	// filepath.Rel fails between a relative base and an absolute path.
 	gi := ignore.CompileIgnoreLines("*.log")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "debug.log")
 
 	// Control: the same pattern under a relatable base does ignore the path.
-	if !matchesIgnoreRules(path, false, []ignoreRule{{gi: gi, base: dir}}) {
-		t.Fatal("matchesIgnoreRules = false under the file's own directory, want true")
+	if got := ignoreReason(path, false, []ignoreRule{{gi: gi, base: dir, name: ".gitignore"}}); got == "" {
+		t.Fatal("ignoreReason = \"\" under the file's own directory, want a reason")
 	}
-	if matchesIgnoreRules(path, false, []ignoreRule{{gi: gi, base: "relative"}}) {
-		t.Fatal("matchesIgnoreRules = true, want false for an unrelatable base")
+	if got := ignoreReason(path, false, []ignoreRule{{gi: gi, base: "relative"}}); got != "" {
+		t.Fatalf("ignoreReason = %q, want \"\" for an unrelatable base", got)
 	}
 	if rel, ok := relativeMatchPath(path, false, "relative"); ok || rel != "" {
 		t.Fatalf("relativeMatchPath = (%q, %v), want (\"\", false)", rel, ok)

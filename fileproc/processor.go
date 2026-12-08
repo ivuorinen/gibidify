@@ -130,7 +130,8 @@ func (p *FileProcessor) getRelativePath(filePath string) string {
 // processInMemoryWithContext loads the entire file into memory and sends it on
 // outCh. ctx is checked before the read, not only in the final select: when
 // both the send and ctx.Done() are ready, select picks either, so a canceled
-// run could still emit output.
+// run could still emit output. A sent file is logged at Debug with its size, so
+// with the walker's skip lines a debug log accounts for every collected file.
 func (p *FileProcessor) processInMemoryWithContext(
 	ctx context.Context,
 	f *os.File,
@@ -166,6 +167,7 @@ func (p *FileProcessor) processInMemoryWithContext(
 		return fmt.Errorf("file processing canceled before output: %w", ctx.Err())
 	case outCh <- WriteRequest{Path: relPath, Content: text}:
 	}
+	shared.GetLogger().Debugf("Read %s (%d bytes)", filePath, len(content))
 
 	return nil
 }

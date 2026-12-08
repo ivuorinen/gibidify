@@ -3,6 +3,7 @@ package fileproc
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,8 +23,10 @@ type ignoreRule struct {
 	// stripped. go-gitignore reports a lone negation the same as no match, so
 	// without it a deeper "!keep.log" could not override a parent's "*.log".
 	// Nil when the file has no negations.
-	neg  *ignore.GitIgnore
-	base string
+	neg *ignore.GitIgnore
+	// base is the directory the file was loaded from, and name the file's
+	// name (".gitignore" or ".ignore"), for reporting which file matched.
+	base, name string
 }
 
 // loadIgnoreRules loads ignore rules from the current directory and combines
@@ -50,7 +53,8 @@ func loadIgnoreRules(currentDir string, parentRules []ignoreRule) ([]ignoreRule,
 }
 
 // tryLoadIgnoreFile loads an ignore file from the given directory. It returns
-// nil and no error when the file does not exist.
+// nil and no error when the file does not exist. A loaded file is logged at
+// Debug, so it is visible even when none of its patterns match anything.
 func tryLoadIgnoreFile(dir, fileName string) (*ignoreRule, error) {
 	ignorePath := filepath.Join(dir, fileName)
 	info, err := os.Stat(ignorePath)
@@ -75,10 +79,11 @@ func tryLoadIgnoreFile(dir, fileName string) (*ignoreRule, error) {
 		}
 	}
 
-	rule := &ignoreRule{gi: ignore.CompileIgnoreLines(lines...), base: dir}
+	rule := &ignoreRule{gi: ignore.CompileIgnoreLines(lines...), base: dir, name: fileName}
 	if len(negations) > 0 {
 		rule.neg = ignore.CompileIgnoreLines(negations...)
 	}
+	shared.GetLogger().Debugf("Using ignore file %s", ignorePath)
 
 	return rule, nil
 }
@@ -90,24 +95,26 @@ func wrapIgnoreFileError(err error, path string) error {
 	).WithFilePath(path)
 }
 
-// matchesIgnoreRules reports whether a path is ignored. Rules are consulted
-// deepest first and the first one with an opinion decides, as in git: a
-// directory's "!pattern" re-includes what a parent directory's file ignores.
-func matchesIgnoreRules(fullPath string, isDir bool, rules []ignoreRule) bool {
+// ignoreReason returns the pattern that ignores a path, as "ignored by
+// <file>:<line>:<pattern>" (the form `git check-ignore -v` prints), or "" when
+// no rule ignores it. Rules are consulted deepest first and the first one with
+// an opinion decides, as in git: a directory's "!pattern" re-includes what a
+// parent directory's file ignores.
+func ignoreReason(fullPath string, isDir bool, rules []ignoreRule) string {
 	for _, rule := range slices.Backward(rules) {
 		rel, ok := relativeMatchPath(fullPath, isDir, rule.base)
 		if !ok {
 			continue
 		}
-		if rule.gi.MatchesPath(rel) {
-			return true
+		if matched, how := rule.gi.MatchesPathHow(rel); matched {
+			return fmt.Sprintf("ignored by %s:%d:%s", filepath.Join(rule.base, rule.name), how.LineNo, how.Line)
 		}
 		if rule.neg != nil && rule.neg.MatchesPath(rel) {
-			return false
+			return ""
 		}
 	}
 
-	return false
+	return ""
 }
 
 // relativeMatchPath returns fullPath relative to base in the slash form

@@ -2,6 +2,7 @@
 package fileproc
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,26 +76,48 @@ func NewFileFilter(opts WalkOptions) *FileFilter {
 	}
 }
 
-// shouldSkipEntry determines if an entry should be skipped based on ignore rules and filters.
+// shouldSkipEntry reports whether the walk leaves entry out, and logs why.
+//
+// A file the user may expect in the output (oversized, or a likely credential
+// file) is logged at Warn and counted in skipped: dropping one without a word
+// left the LLM answering from absent context while the summary claimed nothing
+// was skipped. Every other skip is a rule working as configured and is logged
+// at Debug, so --log-level debug answers why a file is missing.
+func (f *FileFilter) shouldSkipEntry(entry os.DirEntry, fullPath string, rules []ignoreRule) bool {
+	reason, warn := f.skipReason(entry, fullPath, rules)
+	switch {
+	case reason == "":
+		return false
+	case warn:
+		f.skipped++
+		shared.GetLogger().Warnf("Skipping %s: %s", fullPath, reason)
+	default:
+		shared.GetLogger().Debugf("Skipping %s: %s", fullPath, reason)
+	}
+
+	return true
+}
+
+// skipReason returns why entry is left out, or "" to keep it; warn marks the
+// reasons shouldSkipEntry logs at Warn.
 //
 // Symlinks are always skipped: following one would let a link planted in a
 // scanned repository pull files from outside the tree (credentials, keys) into
 // output that is pasted into an LLM. Other non-regular files (FIFOs, sockets,
 // devices) are skipped because reading them can block forever.
-func (f *FileFilter) shouldSkipEntry(entry os.DirEntry, fullPath string, rules []ignoreRule) bool {
-	if entry.Type()&os.ModeSymlink != 0 {
-		return true
+func (f *FileFilter) skipReason(entry os.DirEntry, fullPath string, rules []ignoreRule) (reason string, warn bool) {
+	switch {
+	case entry.Type()&os.ModeSymlink != 0:
+		return "symlink", false
+	case entry.IsDir():
+		return f.dirSkipReason(entry.Name(), fullPath, rules), false
+	case !entry.Type().IsRegular():
+		return "not a regular file", false
+	case f.isExcluded(entry):
+		return "excluded path", false
+	default:
+		return f.fileSkipReason(entry, fullPath, rules)
 	}
-
-	if entry.IsDir() {
-		return f.shouldSkipDirectory(entry) || matchesIgnoreRules(fullPath, true, rules)
-	}
-
-	if !entry.Type().IsRegular() || f.isExcluded(entry) || f.shouldSkipFile(entry, fullPath) {
-		return true
-	}
-
-	return matchesIgnoreRules(fullPath, false, rules)
 }
 
 // isExcluded reports whether the file is one of the excluded paths.
@@ -115,40 +138,42 @@ func (f *FileFilter) isExcluded(entry os.DirEntry) bool {
 	return false
 }
 
-// shouldSkipDirectory reports whether a directory is VCS metadata or listed in
-// ignoreDirectories.
-func (f *FileFilter) shouldSkipDirectory(entry os.DirEntry) bool {
-	return vcsDirs[entry.Name()] || f.ignoredDirs[entry.Name()]
+// dirSkipReason returns why a directory is not descended into, or "": it is
+// VCS metadata, listed in ignoreDirectories, or matched by an ignore file.
+func (f *FileFilter) dirSkipReason(name, fullPath string, rules []ignoreRule) string {
+	if vcsDirs[name] {
+		return "version-control metadata"
+	}
+	if f.ignoredDirs[name] {
+		return "listed in ignoreDirectories"
+	}
+
+	return ignoreReason(fullPath, true, rules)
 }
 
-// shouldSkipFile checks if a file should be skipped based on size limit, file
-// type and the sensitive-file rules.
-//
-// Oversized and sensitive files are logged at Warn and counted: each is a file
-// the user may expect in the output, and dropping it without a word left the
-// LLM answering from absent context while the summary claimed nothing was
-// skipped.
-func (f *FileFilter) shouldSkipFile(entry os.DirEntry, fullPath string) bool {
-	if info, err := entry.Info(); err == nil && info.Size() > f.sizeLimit {
-		f.skipped++
-		shared.GetLogger().Warnf(
-			"Skipping %s: size %d bytes exceeds fileSizeLimit %d", fullPath, info.Size(), f.sizeLimit,
-		)
-
-		return true
+// fileSkipReason returns why a regular file is left out, or "", and whether
+// the reason is one logged at Warn. The Warn checks run last: their advice
+// (raise fileSizeLimit, pass -include-sensitive) only holds for a file no other
+// rule drops, and running them first warned about every gitignored .env.
+func (f *FileFilter) fileSkipReason(entry os.DirEntry, fullPath string, rules []ignoreRule) (string, bool) {
+	if ignored := ignoreReason(fullPath, false, rules); ignored != "" {
+		return ignored, false
 	}
-
-	if !f.includeSensitive && isSensitiveName(entry.Name()) {
-		f.skipped++
-		shared.GetLogger().Warnf("Skipping %s: it may hold credentials (use -include-sensitive to keep it)", fullPath)
-
-		return true
-	}
-
-	// Apply the default filter to ignore binary and image files.
 	reg := DefaultRegistry()
+	if reg.IsImage(fullPath) {
+		return "image file type", false
+	}
+	if reg.IsBinary(fullPath) {
+		return "binary file type", false
+	}
+	if info, err := entry.Info(); err == nil && info.Size() > f.sizeLimit {
+		return fmt.Sprintf("size %d bytes exceeds fileSizeLimit %d", info.Size(), f.sizeLimit), true
+	}
+	if !f.includeSensitive && isSensitiveName(entry.Name()) {
+		return "it may hold credentials (use -include-sensitive to keep it)", true
+	}
 
-	return reg.IsBinary(fullPath) || reg.IsImage(fullPath)
+	return "", false
 }
 
 // isSensitiveName reports whether a file name matches a credential-file rule.
