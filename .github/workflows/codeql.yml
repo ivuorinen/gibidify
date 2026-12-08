@@ -23,6 +23,7 @@ jobs:
   analyze:
     name: Analyze
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: read # read workflow run data for the actions analysis
       contents: read
@@ -36,7 +37,7 @@ jobs:
           - "go"
     steps:
       - name: CodeQL Analysis
-        uses: ivuorinen/actions/codeql-analysis@f7725f210c6740ae8042fbe89f2024dabad8a535 # v2026.07.11
+        uses: ivuorinen/actions/codeql-analysis@49875b2549c7217fc01ba06d42a06c6b77e7c0c7 # v2026.12.05
         with:
           language: ${{ matrix.language }}
           queries: security-and-quality

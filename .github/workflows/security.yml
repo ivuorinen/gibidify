@@ -24,6 +24,7 @@ jobs:
   security:
     name: Security Analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     permissions:
       security-events: write # upload gosec SARIF to code scanning
@@ -37,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: ./.github/actions/setup # zizmor: ignore[self-repository] actionlint rejects the $/ form
+        uses: ./.github/actions/setup
 
       # Tools come from mise.toml (versions) and mise.lock (checksums); the
       # Makefile targets below run them with `mise exec`. Go is set up first
@@ -102,7 +103,7 @@ jobs:
       - name: Run opengrep
         run: make lint-sast
 
-      # GitHub Actions linting (actionlint + zizmor)
+      # GitHub Actions linting (jactionlint)
       - name: Lint workflows
         run: make lint-actions
 

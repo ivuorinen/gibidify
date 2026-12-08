@@ -7,11 +7,10 @@
 lockfile = true
 
 [tools]
-actionlint = "1.7.12"
 checkmake = "0.3.2"
 editorconfig-checker = "4.0.2"
 gitleaks = "8.30.1"
-"go:golang.org/x/tools/cmd/goimports" = "0.47.0"
+"go:golang.org/x/tools/cmd/goimports" = "0.53.0"
 # govulncheck deliberately tracks latest: the vuln DB is fetched live from
 # vuln.go.dev on each run, but the binary controls reachability analysis and
 # its bug fixes. mise.lock records the version resolved at `mise lock` time;
@@ -20,13 +19,10 @@ gitleaks = "8.30.1"
 goreleaser = "2.20.4"
 # gosec, revive and staticcheck type-check the module, so they use the go:
 # backend and are built with the project's Go toolchain.
-# gosec is a master pseudo-version: v2.29.0 ships golang.org/x/tools v0.49.0,
-# which cannot decode go1.27 export data ("export data version 5"), so every
-# package fails type-checking and the SSA analysers are skipped (`-quiet`
-# still exits 0). Move back to a tagged release once one includes x/tools
-# v0.51.0 or newer.
 "go:github.com/securego/gosec/v2/cmd/gosec" = "v2.30.0"
-markdownlint-cli2 = "0.24.2"
+# jactionlint covers actionlint's checks and zizmor's audits, for workflows and
+# the composite action alike.
+jactionlint = "2.7.0"
 # github: backend, not the registry's aqua:opengrep/opengrep: opengrep 2.x renamed
 # its Linux assets (opengrep_manylinux_* became opengrep_linux_*) and the
 # aqua-registry recipe has no override for >= 2.0.0, so mise cannot resolve 2.x
@@ -36,17 +32,15 @@ markdownlint-cli2 = "0.24.2"
 # once aqua-registry supports 2.x.
 "github:opengrep/opengrep" = "2.1.0"
 prek = "0.6.0"
-# Pinned to 1.11.0: newer revive added var-naming rules that flag the existing
-# `shared` package name, and revive.toml is intentionally off-limits.
 "go:github.com/mgechev/revive" = "v1.17.1"
+rumdl = "0.3.10"
 shfmt = "3.15.0"
 "go:honnef.co/go/tools/cmd/staticcheck" = "0.8.2"
 trivy = "0.77.0"
 # yamllint (pypi backend) installs from its uv.lock in .mise/locks/, which
 # needs uv >= 0.12.10 and a mise-installed Python; mise does not use the
 # runner's system python3 for it.
-python = "3.14"
+python = "3.15"
 uv = "0.13.13"
 yamlfmt = "0.21.0"
 yamllint = "1.38.0"
-zizmor = "1.33.1"

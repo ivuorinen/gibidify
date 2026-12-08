@@ -1,0 +1,13 @@
+# rumdl configuration (`make lint-md`, and MegaLinter's MARKDOWN_RUMDL).
+# See: https://rumdl.dev
+# .gitignore is respected by default (respect-gitignore = true).
+
+[global]
+# The findings INDEX.md is generated (findings.py index) with fixed-width paths.
+exclude = ["docs/audit/findings/INDEX.md"]
+
+# Continuation lines sit 4 spaces past the list marker, so `rumdl fmt` and
+# editorconfig-checker (indent_size = 2 for *.md) agree. The default derives
+# the indent from the marker width: 3 for `1. `, which editorconfig rejects.
+[MD077]
+indent = 4
