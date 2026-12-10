@@ -27,6 +27,14 @@ goreleaser = "2.20.4"
 # v0.51.0 or newer.
 "go:github.com/securego/gosec/v2/cmd/gosec" = "v2.30.0"
 markdownlint-cli2 = "0.24.2"
+# github: backend, not the registry's aqua:opengrep/opengrep: opengrep 2.x renamed
+# its Linux assets (opengrep_manylinux_* became opengrep_linux_*) and the
+# aqua-registry recipe has no override for >= 2.0.0, so mise cannot resolve 2.x
+# for Linux or Windows through it. The aqua recipe verified opengrep's cosign
+# signature; the github: backend verifies GitHub's release attestation instead,
+# and mise.lock pins each asset's checksum. Return to `opengrep = "<version>"`
+# once aqua-registry supports 2.x.
+"github:opengrep/opengrep" = "2.1.0"
 prek = "0.6.0"
 # Pinned to 1.11.0: newer revive added var-naming rules that flag the existing
 # `shared` package name, and revive.toml is intentionally off-limits.
@@ -42,23 +50,3 @@ uv = "0.13.13"
 yamlfmt = "0.21.0"
 yamllint = "1.38.0"
 zizmor = "1.33.1"
-
-# opengrep uses the github: backend instead of the registry's aqua:opengrep/opengrep.
-# opengrep 2.x renamed its Linux assets (opengrep_manylinux_* became
-# opengrep_linux_*) and dropped the musl builds; the aqua-registry recipe has no
-# override for >= 2.0.0, so mise cannot resolve 2.x on Linux or Windows through
-# it. Trade-off: the aqua recipe verified opengrep's cosign signature (its build
-# workflow's identity); the github: backend verifies GitHub's release attestation
-# instead (the asset belongs to the immutable release), and mise.lock pins each
-# asset's checksum. Return to `opengrep = "<version>"` once aqua-registry
-# supports 2.x.
-[tools."github:opengrep/opengrep"]
-version = "2.1.0"
-bin = "opengrep"
-
-[tools."github:opengrep/opengrep".platforms]
-linux-x64 = { asset_pattern = "opengrep_linux_x86" }
-linux-arm64 = { asset_pattern = "opengrep_linux_aarch64" }
-macos-x64 = { asset_pattern = "opengrep_osx_x86" }
-macos-arm64 = { asset_pattern = "opengrep_osx_arm64" }
-windows-x64 = { asset_pattern = "opengrep_windows_x86.zip" }
