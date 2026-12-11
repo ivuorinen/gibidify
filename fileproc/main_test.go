@@ -1,6 +1,7 @@
 package fileproc_test
 
 import (
+	"os"
 	"testing"
 
 	"github.com/ivuorinen/gibidify/testutil"
@@ -9,5 +10,5 @@ import (
 // TestMain keeps the developer's own gibidify config out of the walker and
 // processor tests.
 func TestMain(m *testing.M) {
-	testutil.RunIsolated(m)
+	os.Exit(testutil.RunIsolated(m))
 }

@@ -23,11 +23,11 @@ jobs:
   Linter:
     name: PR Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      contents: write # allow the linter to push autofix commits if enabled
-      issues: write # create/update issues from lint findings
+      contents: read # checkout; pr-lint commits no fixes
       pull-requests: write # post lint results as PR comments
-      statuses: write # set the PR lint commit status
+      statuses: write # GITHUB_STATUS_REPORTER in .mega-linter.yml sets commit statuses
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +35,6 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: ./.github/actions/setup # zizmor: ignore[self-repository] actionlint rejects the $/ form
+        uses: ./.github/actions/setup
 
-      - uses: ivuorinen/actions/pr-lint@f7725f210c6740ae8042fbe89f2024dabad8a535 # v2026.07.11
+      - uses: ivuorinen/actions/pr-lint@49875b2549c7217fc01ba06d42a06c6b77e7c0c7 # v2026.12.05

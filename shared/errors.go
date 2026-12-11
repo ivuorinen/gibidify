@@ -104,7 +104,6 @@ const (
 	// CodeProcessingFileRead Processing Error Codes.
 	CodeProcessingFileRead   = "FILE_READ"
 	CodeProcessingCollection = "COLLECTION"
-	CodeProcessingEncode     = "ENCODE"
 
 	// CodeConfigValidation Configuration Error Codes.
 	CodeConfigValidation = "VALIDATION"
@@ -114,12 +113,16 @@ const (
 	CodeIOWrite      = "WRITE"
 
 	// Validation Error Codes.
-	CodeValidationFormat      = "FORMAT"
-	CodeValidationConcurrency = "CONCURRENCY"
-	CodeValidationSize        = "SIZE_LIMIT"
-	CodeValidationRequired    = "REQUIRED"
-	CodeValidationPath        = "INVALID_PATH"
-	CodeValidationArgument    = "UNEXPECTED_ARGUMENT"
+	CodeValidationFormat = "FORMAT"
+	// CodeValidationFormatMismatch is a supported -format that contradicts the
+	// destination's extension; it gets its own suggestions, since naming the
+	// supported formats would not help.
+	CodeValidationFormatMismatch = "FORMAT_MISMATCH"
+	CodeValidationConcurrency    = "CONCURRENCY"
+	CodeValidationSize           = "SIZE_LIMIT"
+	CodeValidationRequired       = "REQUIRED"
+	CodeValidationPath           = "INVALID_PATH"
+	CodeValidationArgument       = "UNEXPECTED_ARGUMENT"
 
 	// Resource Limit Error Codes.
 	CodeResourceLimitFiles     = "FILE_COUNT_LIMIT"
@@ -127,8 +130,8 @@ const (
 )
 
 // LogError logs an error with a consistent format if the error is not nil.
-// The operation parameter describes what was being attempted.
-// Additional context can be provided via the args parameter.
+// The operation parameter describes what was being attempted; with args it is
+// a format string ("processing file %s").
 func LogError(operation string, err error, args ...any) {
 	if err != nil {
 		msg := operation
@@ -151,13 +154,5 @@ func LogError(operation string, err error, args ...any) {
 		} else {
 			logger.Errorf(ErrorFmtWithCause, msg, err)
 		}
-	}
-}
-
-// LogErrorf logs an error with a formatted message if the error is not nil.
-// This is a convenience wrapper around LogError for cases where formatting is needed.
-func LogErrorf(err error, format string, args ...any) {
-	if err != nil {
-		LogError(format, err, args...)
 	}
 }

@@ -81,7 +81,7 @@ func TestProcessInMemoryCanceledBeforeRead(t *testing.T) {
 	}
 }
 
-// cancelAfterFirstCheck is a context that reports nothing on its first Done
+// cancelAfterFirstCheck is a context that is not canceled on its first Err
 // call and is canceled on every later one, so the pre-read check passes and
 // the cancellation lands while the result is waiting to be sent.
 type cancelAfterFirstCheck struct {
@@ -90,15 +90,15 @@ type cancelAfterFirstCheck struct {
 	done  chan struct{}
 }
 
-func (c *cancelAfterFirstCheck) Done() <-chan struct{} {
+func (c *cancelAfterFirstCheck) Err() error {
 	if c.calls.Add(1) == 1 {
 		return nil
 	}
 
-	return c.done
+	return context.Canceled
 }
 
-func (*cancelAfterFirstCheck) Err() error { return context.Canceled }
+func (c *cancelAfterFirstCheck) Done() <-chan struct{} { return c.done }
 
 // TestProcessInMemoryCanceledWhileSending verifies a cancellation while the
 // output channel is full returns the cancellation instead of blocking.
@@ -135,7 +135,7 @@ func TestIsExcludedVanishedEntry(t *testing.T) {
 	}
 	f := &FileFilter{excludedFiles: []os.FileInfo{info}}
 
-	if f.isExcluded(infoErrEntry{name: "gone.go"}, filepath.Join(filepath.Dir(outPath), "gone.go")) {
+	if f.isExcluded(infoErrEntry{name: "gone.go"}) {
 		t.Fatal("isExcluded = true for an entry whose Info failed, want false")
 	}
 }
@@ -153,20 +153,20 @@ func TestTryLoadIgnoreFileStatError(t *testing.T) {
 	testutil.AssertErrorContains(t, err, "cannot read ignore file", "tryLoadIgnoreFile")
 }
 
-// TestMatchesIgnoreRulesSkipsUnrelatableBase verifies a rule whose base cannot
-// be related to the path has no opinion, so a matching pattern does not ignore it.
-func TestMatchesIgnoreRulesSkipsUnrelatableBase(t *testing.T) {
+// TestIgnoreReasonSkipsUnrelatableBase verifies a rule whose base cannot be
+// related to the path has no opinion, so a matching pattern does not ignore it.
+func TestIgnoreReasonSkipsUnrelatableBase(t *testing.T) {
 	// filepath.Rel fails between a relative base and an absolute path.
 	gi := ignore.CompileIgnoreLines("*.log")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "debug.log")
 
 	// Control: the same pattern under a relatable base does ignore the path.
-	if !matchesIgnoreRules(path, false, []ignoreRule{{gi: gi, base: dir}}) {
-		t.Fatal("matchesIgnoreRules = false under the file's own directory, want true")
+	if ignoreReason(path, false, []ignoreRule{{gi: gi, base: dir, name: ".gitignore"}}) == "" {
+		t.Fatal("ignoreReason = \"\" under the file's own directory, want a reason")
 	}
-	if matchesIgnoreRules(path, false, []ignoreRule{{gi: gi, base: "relative"}}) {
-		t.Fatal("matchesIgnoreRules = true, want false for an unrelatable base")
+	if got := ignoreReason(path, false, []ignoreRule{{gi: gi, base: "relative"}}); got != "" {
+		t.Fatalf("ignoreReason = %q, want \"\" for an unrelatable base", got)
 	}
 	if rel, ok := relativeMatchPath(path, false, "relative"); ok || rel != "" {
 		t.Fatalf("relativeMatchPath = (%q, %v), want (\"\", false)", rel, ok)

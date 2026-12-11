@@ -89,10 +89,6 @@ func TestPathResolutionWithoutWorkingDirectory(t *testing.T) {
 		t.Skip("getcwd still succeeds for a removed directory on this system")
 	}
 
-	if abs, err := AbsolutePath("relative"); err == nil {
-		t.Errorf("AbsolutePath() = %q, want error without a working directory", abs)
-	}
-
 	err := ValidateDestinationPath(TestFileOutputTXT)
 	requireStructuredError(t, err, CodeFSPathResolution, "cannot resolve destination path")
 }

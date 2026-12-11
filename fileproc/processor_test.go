@@ -69,7 +69,7 @@ func TestProcessFileContentIsExact(t *testing.T) {
 	}
 
 	ch := make(chan fileproc.WriteRequest, 1)
-	if err := fileproc.ProcessFileContext(context.Background(), testFile, ch, tmpDir); err != nil {
+	if err := fileproc.NewFileProcessor(tmpDir).ProcessWithContext(context.Background(), testFile, ch); err != nil {
 		t.Fatalf(testutil.TestMsgUnexpectedError, err)
 	}
 	close(ch)
@@ -108,11 +108,7 @@ func TestProcessorSkipsBinaryContent(t *testing.T) {
 // unparseable document.
 func TestProcessorReplacesInvalidUTF8(t *testing.T) {
 	testutil.ResetConfig(t, "")
-	var logs strings.Builder
-	logger := shared.GetLogger()
-	origOutput := logger.Output()
-	logger.SetOutput(&logs)
-	t.Cleanup(func() { logger.SetOutput(origOutput) })
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 
 	tmpDir := t.TempDir()
 	latin1 := filepath.Join(tmpDir, "latin1.txt")
@@ -381,7 +377,7 @@ func BenchmarkProcessorConcurrent(b *testing.B) {
 
 	// Create multiple test files
 	testFiles := make([]string, 10)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		testFiles[i] = filepath.Join(tmpDir, fmt.Sprintf("bench_concurrent_%d.go", i))
 		content := strings.Repeat(fmt.Sprintf("// Concurrent file %d content\n", i), 50)
 		if err := os.WriteFile(testFiles[i], []byte(content), 0o600); err != nil {

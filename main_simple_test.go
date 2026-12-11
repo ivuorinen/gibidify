@@ -9,17 +9,17 @@ import (
 	"testing"
 
 	"github.com/ivuorinen/gibidify/cli"
+	"github.com/ivuorinen/gibidify/shared"
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
-// withIsolatedFlags sets up isolated flag state for testing and returns a cleanup function.
-// This helper saves the original os.Args and resets CLI flags. flag.CommandLine
-// is left alone: cli.ParseFlags uses its own FlagSet.
+// withIsolatedFlags saves os.Args and returns a cleanup function restoring it.
+// cli.ParseFlags parses os.Args afresh on every call and uses its own FlagSet,
+// so nothing else needs resetting.
 func withIsolatedFlags(t *testing.T) func() {
 	t.Helper()
 
 	oldArgs := os.Args
-	cli.ResetFlags()
 
 	return func() {
 		os.Args = oldArgs
@@ -291,24 +291,18 @@ func TestErrorClassification(t *testing.T) {
 			isUserErr: false,
 		},
 		{
-			name:      "cli_missing_source",
-			err:       cli.NewCLIMissingSourceError(),
+			name: "missing_source",
+			err: shared.NewStructuredError(
+				shared.ErrorTypeValidation, shared.CodeValidationRequired, "source directory is required", "", nil,
+			),
 			isUserErr: true,
 		},
 		{
-			name:      "flag_error",
+			// Message text no longer classifies: every user-facing failure is a
+			// StructuredError, so a plain one is a bug whatever it says.
+			name:      "plain_error_mentioning_flag",
 			err:       errors.New("flag: invalid argument"),
-			isUserErr: true,
-		},
-		{
-			name:      "permission_denied",
-			err:       errors.New("permission denied"),
-			isUserErr: true,
-		},
-		{
-			name:      "file_not_found",
-			err:       errors.New("file not found"),
-			isUserErr: true,
+			isUserErr: false,
 		},
 		{
 			name:      "generic_system_error",

@@ -111,8 +111,7 @@ func BenchmarkBaseName(b *testing.B) {
 		"/",
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		path := testPaths[i%len(testPaths)]
 		_ = BaseName(path)
 	}

@@ -21,22 +21,21 @@ func NewErrorFormatter(ui *UIManager) *ErrorFormatter {
 	return &ErrorFormatter{ui: ui}
 }
 
-// FormatError formats an error with context and suggestions.
+// FormatError prints err with its details and the suggestions for its code.
+// main sends only errors IsUserError accepts; any other error is printed as its
+// message alone, since without a type and code there is nothing to suggest.
 func (ef *ErrorFormatter) FormatError(err error) {
 	if err == nil {
 		return
 	}
 
-	// Handle structured errors
 	structErr := &shared.StructuredError{}
 	if errors.As(err, &structErr) {
 		ef.formatStructuredError(structErr)
 
 		return
 	}
-
-	// Handle common error types
-	ef.formatGenericError(err)
+	ef.ui.PrintError(shared.CLIMsgErrorFormat, err.Error())
 }
 
 // formatStructuredError formats a structured error with context and suggestions.
@@ -54,6 +53,12 @@ func (ef *ErrorFormatter) formatStructuredError(err *shared.StructuredError) {
 		ef.ui.PrintInfo("File: %s", err.FilePath)
 	}
 
+	// The cause says why: "failed to write output" alone did not name the
+	// full disk or missing permission behind it.
+	if err.Cause != nil {
+		ef.ui.PrintInfo("Cause: %v", err.Cause)
+	}
+
 	// Print context if available
 	if len(err.Context) > 0 {
 		ef.ui.PrintInfo("Context:")
@@ -64,12 +69,6 @@ func (ef *ErrorFormatter) formatStructuredError(err *shared.StructuredError) {
 
 	// Provide suggestions based on error type
 	ef.provideSuggestions(err)
-}
-
-// formatGenericError formats a generic error.
-func (ef *ErrorFormatter) formatGenericError(err error) {
-	ef.ui.PrintError(shared.CLIMsgErrorFormat, err.Error())
-	ef.provideGenericSuggestions(err)
 }
 
 // provideSuggestions provides helpful suggestions based on the error.
@@ -118,6 +117,9 @@ func (ef *ErrorFormatter) provideValidationSuggestions(err *shared.StructuredErr
 	case shared.CodeValidationFormat:
 		ef.ui.printf("  • Use a supported format: markdown, json, yaml\n")
 		ef.ui.printf("  • Example: -format markdown\n")
+	case shared.CodeValidationFormatMismatch:
+		ef.ui.printf("  • Omit -format: the destination's extension then picks the format\n")
+		ef.ui.printf("  • Or change the destination's extension to match -format\n")
 	case shared.CodeValidationConcurrency:
 		ef.ui.printf("  • Use a -concurrency value of at least 1 and at most maxConcurrency from config.yaml\n")
 		ef.ui.printf("  • Example: -concurrency 4\n")
@@ -226,77 +228,15 @@ func (ef *ErrorFormatter) provideDefaultSuggestions() {
 	ef.ui.printf("  • Try with -concurrency 1 to reduce resource usage\n")
 }
 
-// provideGenericSuggestions provides suggestions for generic errors.
-func (ef *ErrorFormatter) provideGenericSuggestions(err error) {
-	errorMsg := err.Error()
-
-	ef.ui.PrintWarning(shared.CLIMsgSuggestions)
-
-	// Pattern matching for common errors
-	switch {
-	case strings.Contains(errorMsg, "permission denied"):
-		ef.ui.printf(shared.CLIMsgCheckFilePermissions)
-		ef.ui.printf("  • Try running with appropriate privileges\n")
-	case strings.Contains(errorMsg, "no such file or directory"):
-		ef.ui.printf("  • Verify the file/directory path is correct\n")
-		ef.ui.printf("  • Check if the file exists\n")
-	default:
-		ef.provideDefaultSuggestions()
-	}
-}
-
-// CLI-specific error types
-
-// MissingSourceError represents a missing source directory error.
-type MissingSourceError struct{}
-
-func (e MissingSourceError) Error() string {
-	return "source directory is required"
-}
-
-// NewCLIMissingSourceError creates a new CLI missing source error with suggestions.
-func NewCLIMissingSourceError() error {
-	return &MissingSourceError{}
-}
-
-// IsUserError checks if an error is a user input error that should be handled gracefully.
+// IsUserError reports whether err is a StructuredError, which main formats with
+// its suggestions. Every error a run can end with is one (or a cancellation,
+// handled before this); any other error is a bug, reported as unexpected.
 //
-// Every StructuredError counts: each carries a type and code that
-// ErrorFormatter turns into specific suggestions. Accepting only the
-// Validation type sent a mistyped -source or a full disk to the generic
-// "unexpected error" path and left the FileSystem, IO and Processing
-// suggestions unreachable.
+// Every type counts: accepting only Validation sent a mistyped -source or a
+// full disk to the "unexpected error" path. Matching message text ("flag",
+// "permission denied") is gone with the untyped errors it caught.
 func IsUserError(err error) bool {
-	if err == nil {
-		return false
-	}
+	_, ok := errors.AsType[*shared.StructuredError](err)
 
-	// Check for specific user error types
-	var cliErr *MissingSourceError
-	if errors.As(err, &cliErr) {
-		return true
-	}
-
-	structErr := &shared.StructuredError{}
-	if errors.As(err, &structErr) {
-		return true
-	}
-
-	// Check error message patterns
-	errMsg := err.Error()
-	userErrorPatterns := []string{
-		"flag",
-		"usage",
-		"invalid argument",
-		"file not found",
-		"permission denied",
-	}
-
-	for _, pattern := range userErrorPatterns {
-		if strings.Contains(strings.ToLower(errMsg), pattern) {
-			return true
-		}
-	}
-
-	return false
+	return ok
 }

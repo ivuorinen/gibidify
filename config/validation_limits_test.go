@@ -18,7 +18,7 @@ var validationBoundaryCases = []struct {
 	{"maxConcurrency at ceiling", map[string]any{shared.ConfigKeyMaxConcurrency: 100}, ""},
 	{
 		"maxConcurrency above ceiling", map[string]any{shared.ConfigKeyMaxConcurrency: 101},
-		"maxConcurrency (101) is unreasonably high (max 100)",
+		"maxConcurrency (101) exceeds maximum (100)",
 	},
 	{"maxFiles at minimum", map[string]any{shared.ConfigKeyResourceLimitsMaxFiles: shared.ConfigMaxFilesMin}, ""},
 	{"maxFiles at maximum", map[string]any{shared.ConfigKeyResourceLimitsMaxFiles: shared.ConfigMaxFilesMax}, ""},
@@ -61,6 +61,14 @@ var validationBoundaryCases = []struct {
 	{
 		"string rejected as integer", map[string]any{shared.ConfigKeyFileSizeLimit: "5MB"},
 		shared.ConfigKeyFileSizeLimit + " must be an integer (got string)",
+	},
+	{
+		"string rejected as list", map[string]any{shared.ConfigKeyIgnoreDirectories: "vendor"},
+		shared.ConfigKeyIgnoreDirectories + " must be a list (got string)",
+	},
+	{
+		"list rejected as map", map[string]any{shared.ConfigKeyFileTypesCustomLanguages: []any{".x"}},
+		shared.ConfigKeyFileTypesCustomLanguages + " must be a map (got []interface {})",
 	},
 }
 

@@ -1,7 +1,6 @@
 package config_test
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -103,15 +102,10 @@ func loadWithConfig(t *testing.T, content string) (string, error) {
 // captureWarnings runs fn with the logger at warn level writing to a buffer.
 func captureWarnings(t *testing.T, fn func()) string {
 	t.Helper()
-	var buf bytes.Buffer
-	logger := shared.GetLogger()
-	logger.SetLevel(shared.LogLevelWarn)
-	origOutput := logger.Output()
-	logger.SetOutput(&buf)
-	t.Cleanup(func() { logger.SetOutput(origOutput) })
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 	fn()
 
-	return buf.String()
+	return logs.String()
 }
 
 // requireConfigError fails the test unless err is a configuration
@@ -138,7 +132,7 @@ func requireConfigError(t *testing.T, err error, want string) *shared.Structured
 func TestLoadConfigInvalidValueFails(t *testing.T) {
 	_, err := loadWithConfig(t, "fileSizeLimit: 100\nignoreDirectories:\n- node_modules\n- \"\"\n")
 
-	structErr := requireConfigError(t, err, "fileSizeLimit (100) is below minimum")
+	structErr := requireConfigError(t, err, "fileSizeLimit (100) must be at least 1024")
 	if !strings.HasSuffix(structErr.FilePath, filepath.Join(shared.AppName, "config.yaml")) {
 		t.Errorf("FilePath = %q, want the loaded config file", structErr.FilePath)
 	}
@@ -230,5 +224,66 @@ func TestLoadConfigIgnoresRelativeXDG(t *testing.T) {
 	}
 	if got := config.FileSizeLimit(); got != 4096 {
 		t.Errorf("fileSizeLimit = %d, want 4096 from $HOME/.config", got)
+	}
+}
+
+// TestLoadConfigUsesHomeWithoutXDG verifies that with XDG_CONFIG_HOME unset the
+// config comes from $HOME/.config, without the warning meant for a relative
+// XDG_CONFIG_HOME.
+func TestLoadConfigUsesHomeWithoutXDG(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", shared.AppName)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	testutil.CreateTestFile(t, dir, "config.yaml", []byte("fileSizeLimit: 4096\n"))
+	t.Cleanup(config.Reset)
+
+	var err error
+	out := captureWarnings(t, func() {
+		config.Reset()
+		err = config.LoadConfig()
+	})
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+
+	if out != "" {
+		t.Errorf("unexpected warnings: %q", out)
+	}
+	if got := config.FileSizeLimit(); got != 4096 {
+		t.Errorf("fileSizeLimit = %d, want 4096 from $HOME/.config", got)
+	}
+}
+
+// TestLoadConfigWithoutHomeUsesDefaults verifies that with neither
+// XDG_CONFIG_HOME nor a home directory there is nowhere to search: the
+// defaults apply, and a .config/gibidify/config.yaml under the current
+// directory is not read in place of the missing home.
+func TestLoadConfigWithoutHomeUsesDefaults(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "") // os.UserHomeDir reads this on Windows
+	cwd := t.TempDir()
+	dir := filepath.Join(cwd, ".config", shared.AppName)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	testutil.CreateTestFile(t, dir, "config.yaml", []byte("fileSizeLimit: 4096\n"))
+	t.Chdir(cwd)
+	t.Cleanup(config.Reset)
+
+	config.Reset()
+	if err := config.LoadConfig(); err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+
+	if used := config.FileUsed(); used != "" {
+		t.Errorf("config file %q was loaded, want none", used)
+	}
+	if got := config.FileSizeLimit(); got != shared.ConfigFileSizeLimitDefault {
+		t.Errorf("fileSizeLimit = %d, want the default %d", got, shared.ConfigFileSizeLimitDefault)
 	}
 }

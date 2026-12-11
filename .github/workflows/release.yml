@@ -17,6 +17,11 @@ jobs:
   release:
     name: Build, package, and publish release artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # No cache access at all: a release run must not restore state another
+    # workflow could have saved. This also covers the setup-go cache inside
+    # ./.github/actions/setup, which the other workflows keep.
+    cache-mode: none
 
     permissions:
       contents: write # create the GitHub release and upload assets
@@ -30,19 +35,22 @@ jobs:
           fetch-depth: 0 # Required for changelog generation
           persist-credentials: false
 
+      # cache-mode: none already blocks this cache. jactionlint 2.7 does not
+      # apply cache-mode to a composite action's steps (it does to direct
+      # steps), so its cache-poisoning rule needs the input as well.
       - name: Setup Go
-        uses: ./.github/actions/setup # zizmor: ignore[self-repository] actionlint rejects the $/ form
+        uses: ./.github/actions/setup
+        with:
+          cache: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # GoReleaser version from mise.toml, checksum from mise.lock. No cache:
-      # a release run must not restore state another workflow could have saved.
+      # GoReleaser version from mise.toml, checksum from mise.lock.
       - name: Install GoReleaser
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: goreleaser
-          cache: false
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

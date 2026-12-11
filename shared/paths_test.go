@@ -4,13 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
-)
-
-const (
-	windowsOS = "windows"
 )
 
 // validatePathTestCase represents a test case for path validation functions.
@@ -79,325 +74,6 @@ func testPathValidation(
 	}
 }
 
-func TestAbsolutePath(t *testing.T) {
-	// Get current working directory for tests
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Failed to get current directory: %v", err)
-	}
-
-	tests := createAbsolutePathTestCases(cwd)
-
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				verifyAbsolutePathResult(t, tt.path, tt.wantPrefix, tt.wantErr, tt.wantErrMsg, tt.skipWindows)
-			},
-		)
-	}
-}
-
-// createAbsolutePathTestCases creates test cases for AbsolutePath.
-func createAbsolutePathTestCases(cwd string) []struct {
-	name        string
-	path        string
-	wantPrefix  string
-	wantErr     bool
-	wantErrMsg  string
-	skipWindows bool
-} {
-	return []struct {
-		name        string
-		path        string
-		wantPrefix  string
-		wantErr     bool
-		wantErrMsg  string
-		skipWindows bool
-	}{
-		{
-			name:       "absolute path unchanged",
-			path:       cwd,
-			wantPrefix: cwd,
-			wantErr:    false,
-		},
-		{
-			name:       "relative path current directory",
-			path:       ".",
-			wantPrefix: cwd,
-			wantErr:    false,
-		},
-		{
-			name:       "relative path parent directory",
-			path:       "..",
-			wantPrefix: filepath.Dir(cwd),
-			wantErr:    false,
-		},
-		{
-			name:       "relative path with file",
-			path:       "test.txt",
-			wantPrefix: filepath.Join(cwd, "test.txt"),
-			wantErr:    false,
-		},
-		{
-			name:       "relative path with subdirectory",
-			path:       "subdir/file.go",
-			wantPrefix: filepath.Join(cwd, "subdir", "file.go"),
-			wantErr:    false,
-		},
-		{
-			name:       TestMsgEmptyPath,
-			path:       "",
-			wantPrefix: cwd,
-			wantErr:    false,
-		},
-		{
-			name:        "path with tilde",
-			path:        "~/test",
-			wantPrefix:  filepath.Join(cwd, "~", "test"),
-			wantErr:     false,
-			skipWindows: false,
-		},
-		{
-			name:       "path with multiple separators",
-			path:       "path//to///file",
-			wantPrefix: filepath.Join(cwd, "path", "to", "file"),
-			wantErr:    false,
-		},
-		{
-			name:       "path with trailing separator",
-			path:       "path/",
-			wantPrefix: filepath.Join(cwd, "path"),
-			wantErr:    false,
-		},
-	}
-}
-
-// verifyAbsolutePathResult verifies the result of AbsolutePath.
-func verifyAbsolutePathResult(
-	t *testing.T,
-	path, wantPrefix string,
-	wantErr bool,
-	wantErrMsg string,
-	skipWindows bool,
-) {
-	t.Helper()
-
-	if skipWindows && runtime.GOOS == windowsOS {
-		t.Skip("Skipping test on Windows")
-	}
-
-	got, err := AbsolutePath(path)
-
-	if wantErr {
-		verifyExpectedError(t, err, wantErrMsg)
-
-		return
-	}
-
-	if err != nil {
-		t.Errorf("AbsolutePath() unexpected error = %v", err)
-
-		return
-	}
-
-	// Test helper, error intentionally ignored for testing
-	verifyAbsolutePathOutput(t, got, wantPrefix)
-}
-
-// verifyExpectedError verifies that an expected error occurred.
-func verifyExpectedError(t *testing.T, err error, wantErrMsg string) {
-	t.Helper()
-
-	if err == nil {
-		t.Error("AbsolutePath() error = nil, wantErr true")
-
-		return
-	}
-
-	if wantErrMsg != "" && !strings.Contains(err.Error(), wantErrMsg) {
-		t.Errorf("AbsolutePath() error = %v, want error containing %v", err, wantErrMsg)
-	}
-}
-
-// verifyAbsolutePathOutput verifies the output of AbsolutePath.
-func verifyAbsolutePathOutput(t *testing.T, got, wantPrefix string) {
-	t.Helper()
-
-	// Clean the expected path for comparison
-	wantClean := filepath.Clean(wantPrefix)
-	gotClean := filepath.Clean(got)
-
-	if gotClean != wantClean {
-		t.Errorf("AbsolutePath() = %v, want %v", gotClean, wantClean)
-	}
-
-	// Verify the result is actually absolute
-	if !filepath.IsAbs(got) {
-		t.Errorf("AbsolutePath() returned non-absolute path: %v", got)
-	}
-}
-
-func TestAbsolutePathSpecialCases(t *testing.T) {
-	if runtime.GOOS == windowsOS {
-		t.Skip("Skipping Unix-specific tests on Windows")
-	}
-
-	tests := []struct {
-		name    string
-		setup   func(*testing.T) (string, func())
-		path    string
-		wantErr bool
-	}{
-		{
-			name:    "symlink to directory",
-			setup:   setupSymlinkToDirectory,
-			path:    "",
-			wantErr: false,
-		},
-		{
-			name:    "broken symlink",
-			setup:   setupBrokenSymlink,
-			path:    "",
-			wantErr: false, // filepath.Abs still works with broken symlinks
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(
-			tt.name, func(t *testing.T) {
-				verifySpecialCaseAbsolutePath(t, tt.setup, tt.path, tt.wantErr)
-			},
-		)
-	}
-}
-
-// setupSymlinkToDirectory creates a symlink pointing to a directory.
-func setupSymlinkToDirectory(t *testing.T) (string, func()) {
-	t.Helper()
-	tmpDir := t.TempDir()
-	target := filepath.Join(tmpDir, "target")
-	link := filepath.Join(tmpDir, "link")
-
-	if err := os.Mkdir(target, 0o750); err != nil {
-		t.Fatalf("Failed to create target directory: %v", err)
-	}
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatalf("Failed to create symlink: %v", err)
-	}
-
-	return link, func() {
-		// Cleanup handled automatically by t.TempDir()
-	}
-}
-
-// setupBrokenSymlink creates a broken symlink.
-func setupBrokenSymlink(t *testing.T) (string, func()) {
-	t.Helper()
-	tmpDir := t.TempDir()
-	link := filepath.Join(tmpDir, "broken_link")
-
-	if err := os.Symlink("/nonexistent/path", link); err != nil {
-		t.Fatalf("Failed to create broken symlink: %v", err)
-	}
-
-	return link, func() {
-		// Cleanup handled automatically by t.TempDir()
-	}
-}
-
-// verifySpecialCaseAbsolutePath verifies AbsolutePath with special cases.
-func verifySpecialCaseAbsolutePath(t *testing.T, setup func(*testing.T) (string, func()), path string, wantErr bool) {
-	t.Helper()
-	testPath, cleanup := setup(t)
-	// Test helper, error intentionally ignored for testing
-	defer cleanup()
-
-	if path == "" {
-		path = testPath
-	}
-
-	got, err := AbsolutePath(path)
-	if (err != nil) != wantErr {
-		t.Errorf("AbsolutePath() error = %v, wantErr %v", err, wantErr)
-
-		return
-	}
-
-	if err == nil && !filepath.IsAbs(got) {
-		t.Errorf("AbsolutePath() returned non-absolute path: %v", got)
-	}
-}
-
-func TestAbsolutePathConcurrency(_ *testing.T) {
-	// Test that AbsolutePath is safe for concurrent use
-	paths := []string{".", "..", "test.go", "subdir/file.txt", "/tmp/test"}
-	done := make(chan bool)
-
-	for _, p := range paths {
-		go func(path string) {
-			_, _ = AbsolutePath(path) // Testing concurrency safety only, result not needed
-			done <- true
-		}(p)
-	}
-
-	// Wait for all goroutines to complete
-	for range paths {
-		<-done
-	}
-}
-
-func TestAbsolutePathErrorFormatting(t *testing.T) {
-	// This test verifies error message formatting
-	// We need to trigger an actual error from filepath.Abs
-	// On Unix systems, we can't easily trigger filepath.Abs errors
-	// so we'll just verify the error wrapping works correctly
-
-	// Create a test that would fail if filepath.Abs returns an error
-	path := "test/path"
-	got, err := AbsolutePath(path)
-	if err != nil {
-		// If we somehow get an error, verify it's properly formatted
-		if !strings.Contains(err.Error(), "failed to get absolute path for") {
-			t.Errorf("Error message format incorrect: %v", err)
-		}
-		if !strings.Contains(err.Error(), path) {
-			t.Errorf("Error message should contain original path: %v", err)
-		}
-	} else if !filepath.IsAbs(got) {
-		// Normal case - just verify we got a valid absolute path
-		t.Errorf("Expected absolute path, got: %v", got)
-	}
-}
-
-// BenchmarkAbsolutePath benchmarks the AbsolutePath function.
-func BenchmarkAbsolutePath(b *testing.B) {
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_, _ = AbsolutePath("test/path/file.go") // Benchmark test, result not needed
-	}
-}
-
-// BenchmarkAbsolutePathAbs benchmarks with already absolute path.
-func BenchmarkAbsolutePathAbs(b *testing.B) {
-	absPath := "/home/user/test/file.go"
-	if runtime.GOOS == windowsOS {
-		absPath = "C:\\Users\\test\\file.go"
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_, _ = AbsolutePath(absPath) // Benchmark test, result not needed
-	}
-}
-
-// BenchmarkAbsolutePathCurrent benchmarks with current directory.
-func BenchmarkAbsolutePathCurrent(b *testing.B) {
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_, _ = AbsolutePath(".") // Benchmark test, result not needed
-	}
-}
-
 func TestValidateSourcePath(t *testing.T) {
 	// Create test directories for validation
 	tmpDir := t.TempDir()
@@ -449,7 +125,7 @@ func TestValidateSourcePath(t *testing.T) {
 			wantErr:     true,
 			errType:     ErrorTypeValidation,
 			errCode:     CodeValidationPath,
-			errContains: "source path must be a directory",
+			errContains: "source is not a directory",
 		},
 		{
 			name:    "valid directory (absolute)",
@@ -680,8 +356,7 @@ func BenchmarkValidateSourcePath(b *testing.B) {
 		b.Fatalf(TestMsgFailedToCreateTestDir, err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = ValidateSourcePath(validDir) // benchmark test
 	}
 }
@@ -690,8 +365,7 @@ func BenchmarkValidateDestinationPath(b *testing.B) {
 	tmpDir := b.TempDir()
 	validDest := filepath.Join(tmpDir, TestFileOutputTXT)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = ValidateDestinationPath(validDest) // benchmark test
 	}
 }
@@ -699,8 +373,7 @@ func BenchmarkValidateDestinationPath(b *testing.B) {
 func BenchmarkBaseName(b *testing.B) {
 	path := "/very/long/path/to/some/deeply/nested/file.txt"
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = BaseName(path)
 	}
 }

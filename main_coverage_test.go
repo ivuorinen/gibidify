@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ivuorinen/gibidify/cli"
+	"github.com/ivuorinen/gibidify/shared"
 )
 
 // TestMainFunctionComponents tests the components exitCode() builds to report
@@ -27,10 +28,12 @@ func TestMainFunctionComponents(t *testing.T) {
 func TestUserErrorClassification(t *testing.T) {
 	// Test the cli.IsUserError function that exitCode() uses for error classification
 
-	// Create a user error (MissingSourceError is a user error)
-	userErr := &cli.MissingSourceError{}
+	// A StructuredError, such as a missing -source, is a user error.
+	userErr := shared.NewStructuredError(
+		shared.ErrorTypeValidation, shared.CodeValidationRequired, "source directory is required", "", nil,
+	)
 	if !cli.IsUserError(userErr) {
-		t.Error("Expected cli.IsUserError to return true for MissingSourceError")
+		t.Error("Expected cli.IsUserError to return true for a StructuredError")
 	}
 
 	// Test with a system error (generic error)

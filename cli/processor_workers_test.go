@@ -54,7 +54,7 @@ func TestProcessFileOutcomes(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			stats := &runStats{}
 			job := fileJob{path: tt.path, out: make(chan fileproc.WriteRequest, 1)}
-			NewProcessor(pipelineFlags(dir, "", 1)).processFile(tt.ctx, dir, job, stats)
+			NewProcessor(pipelineFlags(dir, "", 1)).processFile(tt.ctx, fileproc.NewFileProcessor(dir), job, stats)
 
 			if _, sent := <-job.out; sent {
 				t.Error("processFile sent a WriteRequest, want out closed empty")

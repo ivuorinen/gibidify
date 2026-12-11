@@ -3,6 +3,7 @@ package shared
 import (
 	"bytes"
 	"io"
+	"log/slog"
 	"strings"
 	"testing"
 )
@@ -21,13 +22,13 @@ func TestLogServiceLevels(t *testing.T) {
 	tests := []struct {
 		name     string
 		level    LogLevel
-		logFunc  func(Logger)
+		logFunc  func(*Logger)
 		expected bool
 	}{
 		{
 			name:  "debug level allows debug messages",
 			level: LogLevelDebug,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Debugf(TestLoggerDebugMsg)
 			},
 			expected: true,
@@ -35,7 +36,7 @@ func TestLogServiceLevels(t *testing.T) {
 		{
 			name:  "info level blocks debug messages",
 			level: LogLevelInfo,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Debugf(TestLoggerDebugMsg)
 			},
 			expected: false,
@@ -43,7 +44,7 @@ func TestLogServiceLevels(t *testing.T) {
 		{
 			name:  "info level allows info messages",
 			level: LogLevelInfo,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Infof(TestLoggerInfoMsg)
 			},
 			expected: true,
@@ -51,7 +52,7 @@ func TestLogServiceLevels(t *testing.T) {
 		{
 			name:  "warn level blocks info messages",
 			level: LogLevelWarn,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Infof(TestLoggerInfoMsg)
 			},
 			expected: false,
@@ -59,7 +60,7 @@ func TestLogServiceLevels(t *testing.T) {
 		{
 			name:  "warn level allows warn messages",
 			level: LogLevelWarn,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Warnf(TestLoggerWarnMsg)
 			},
 			expected: true,
@@ -67,7 +68,7 @@ func TestLogServiceLevels(t *testing.T) {
 		{
 			name:  "error level blocks warn messages",
 			level: LogLevelError,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Warnf(TestLoggerWarnMsg)
 			},
 			expected: false,
@@ -75,7 +76,7 @@ func TestLogServiceLevels(t *testing.T) {
 		{
 			name:  "error level allows error messages",
 			level: LogLevelError,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Errorf("error message")
 			},
 			expected: true,
@@ -106,13 +107,13 @@ func TestLogServiceFormattedLogging(t *testing.T) {
 	tests := []struct {
 		name     string
 		level    LogLevel
-		logFunc  func(Logger)
+		logFunc  func(*Logger)
 		contains string
 	}{
 		{
 			name:  "debugf formats correctly",
 			level: LogLevelDebug,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Debugf("debug %s %d", "message", 42)
 			},
 			contains: "debug message 42",
@@ -120,7 +121,7 @@ func TestLogServiceFormattedLogging(t *testing.T) {
 		{
 			name:  "infof formats correctly",
 			level: LogLevelInfo,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Infof("info %s %d", "message", 42)
 			},
 			contains: "info message 42",
@@ -128,7 +129,7 @@ func TestLogServiceFormattedLogging(t *testing.T) {
 		{
 			name:  "warnf formats correctly",
 			level: LogLevelWarn,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Warnf("warn %s %d", "message", 42)
 			},
 			contains: "warn message 42",
@@ -136,7 +137,7 @@ func TestLogServiceFormattedLogging(t *testing.T) {
 		{
 			name:  "errorf formats correctly",
 			level: LogLevelError,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Errorf("error %s %d", "message", 42)
 			},
 			contains: "error message 42",
@@ -232,26 +233,31 @@ func TestLogServiceOutput(t *testing.T) {
 	}
 }
 
-func TestParseLogLevel(t *testing.T) {
+// TestSetLevelNames checks the slog level each --log-level name selects: main
+// passes the flag value to SetLevel unparsed, so the "warning" alias and the
+// fallback to warn live in SetLevel alone.
+func TestSetLevelNames(t *testing.T) {
 	tests := []struct {
 		input    string
-		expected LogLevel
+		expected slog.Level
 	}{
-		{"debug", LogLevelDebug},
-		{"info", LogLevelInfo},
-		{"warn", LogLevelWarn},
-		{"warning", LogLevelWarn},
-		{"error", LogLevelError},
-		{"invalid", LogLevelWarn}, // default
-		{"", LogLevelWarn},        // default
+		{"debug", slog.LevelDebug},
+		{"info", slog.LevelInfo},
+		{"warn", slog.LevelWarn},
+		{"warning", slog.LevelWarn},
+		{"error", slog.LevelError},
+		{"invalid", slog.LevelWarn}, // default
+		{"", slog.LevelWarn},        // default
 	}
 
+	logger := GetLogger()
+	t.Cleanup(func() { logger.SetLevel(LogLevelWarn) })
 	for _, tt := range tests {
 		t.Run(
 			tt.input, func(t *testing.T) {
-				result := ParseLogLevel(tt.input)
-				if result != tt.expected {
-					t.Errorf("ParseLogLevel(%q) = %v, want %v", tt.input, result, tt.expected)
+				logger.SetLevel(LogLevel(tt.input))
+				if got := logger.level.Level(); got != tt.expected {
+					t.Errorf("SetLevel(%q) selected %v, want %v", tt.input, got, tt.expected)
 				}
 			},
 		)
@@ -310,13 +316,13 @@ func TestLogServiceSetLevel(t *testing.T) {
 	tests := []struct {
 		name     string
 		setLevel LogLevel
-		logFunc  func(Logger)
+		logFunc  func(*Logger)
 		expected bool
 	}{
 		{
 			name:     "set debug level allows debug",
 			setLevel: LogLevelDebug,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Debugf(TestLoggerDebugMsg)
 			},
 			expected: true,
@@ -324,7 +330,7 @@ func TestLogServiceSetLevel(t *testing.T) {
 		{
 			name:     "set info level blocks debug",
 			setLevel: LogLevelInfo,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Debugf(TestLoggerDebugMsg)
 			},
 			expected: false,
@@ -332,7 +338,7 @@ func TestLogServiceSetLevel(t *testing.T) {
 		{
 			name:     "set warn level blocks info",
 			setLevel: LogLevelWarn,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Infof(TestLoggerInfoMsg)
 			},
 			expected: false,
@@ -340,7 +346,7 @@ func TestLogServiceSetLevel(t *testing.T) {
 		{
 			name:     "set error level blocks warn",
 			setLevel: LogLevelError,
-			logFunc: func(l Logger) {
+			logFunc: func(l *Logger) {
 				l.Warnf(TestLoggerWarnMsg)
 			},
 			expected: false,
@@ -373,8 +379,7 @@ func BenchmarkLoggerInfo(b *testing.B) {
 	logger.SetOutput(io.Discard)
 	logger.SetLevel(LogLevelInfo)
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		logger.Infof("benchmark message")
 	}
 }
@@ -389,8 +394,7 @@ func BenchmarkLoggerWithFields(b *testing.B) {
 		"iteration": 0,
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for i := 0; b.Loop(); i++ {
 		fields["iteration"] = i
 		logger.WithFields(fields).Infof("benchmark message")
 	}

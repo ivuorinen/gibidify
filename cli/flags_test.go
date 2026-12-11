@@ -1,9 +1,10 @@
 package cli
 
 import (
-	"flag"
+	"errors"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -50,15 +51,16 @@ func replaceTestDirInArgs(args []string, tempDir string) []string {
 	return modifiedArgs
 }
 
-// updateWantFlags updates the want flags with temp directory replacements.
+// updateWantFlags updates the want flags with temp directory replacements. A
+// default destination keeps the extension the case wrote, so the case checks
+// the extension ParseFlags picks instead of one rebuilt from the format.
 func updateWantFlags(want Flags, tempDir string) Flags {
 	modifiedWant := want
 
 	if want.SourceDir == testDirPlaceholder {
 		modifiedWant.SourceDir = tempDir
-		if strings.HasPrefix(want.Destination, testDirPlaceholder+".") {
-			baseName := testutil.BaseName(tempDir)
-			modifiedWant.Destination = baseName + "." + want.Format
+		if ext, ok := strings.CutPrefix(want.Destination, testDirPlaceholder+"."); ok {
+			modifiedWant.Destination = testutil.BaseName(tempDir) + "." + ext
 		}
 	}
 
@@ -73,7 +75,6 @@ func runParseFlagsTest(t *testing.T, args []string, want *Flags, wantErr bool, e
 	origArgs := os.Args
 	defer func() { os.Args = origArgs }()
 
-	resetFlagsState()
 	modifiedArgs, modifiedWant := setupTestArgs(t, args, want)
 	setupCommandLineArgs(modifiedArgs)
 
@@ -116,7 +117,7 @@ func TestParseFlags(t *testing.T) {
 				SourceDir:   "testdir",
 				Format:      "markdown",
 				Concurrency: runtime.NumCPU(),
-				Destination: "testdir.markdown",
+				Destination: "testdir.md",
 				LogLevel:    string(shared.LogLevelWarn),
 			},
 			wantErr: false,
@@ -128,7 +129,7 @@ func TestParseFlags(t *testing.T) {
 				testutil.TestCLIFlagDestination, testutil.TestOutputMD,
 				"-prefix", "# Header",
 				"-suffix", "# Footer",
-				testutil.TestCLIFlagFormat, "json",
+				testutil.TestCLIFlagFormat, "markdown",
 				testutil.TestCLIFlagConcurrency, "4",
 				"-verbose",
 				"-no-colors",
@@ -139,7 +140,7 @@ func TestParseFlags(t *testing.T) {
 				Destination: testutil.TestOutputMD,
 				Prefix:      "# Header",
 				Suffix:      "# Footer",
-				Format:      "json",
+				Format:      "markdown",
 				Concurrency: 4,
 				Verbose:     true,
 				NoColors:    true,
@@ -159,12 +160,36 @@ func TestParseFlags(t *testing.T) {
 			want: &Flags{
 				SourceDir:   "testdir",
 				Destination: testutil.TestOutputMD,
-				Format:      "json",
+				Format:      "markdown", // from the destination's extension
 				Concurrency: runtime.NumCPU(),
 				Verbose:     true,
 				LogLevel:    string(shared.LogLevelError),
 			},
 			wantErr: false,
+		},
+		{
+			// Validation lowercased the format but StartWriter compared the raw
+			// value, so "-format JSON" failed only after collecting the tree.
+			name: "format is case-insensitive",
+			args: []string{testutil.TestCLIFlagSource, "testdir", testutil.TestCLIFlagFormat, "JSON"},
+			want: &Flags{
+				SourceDir:   "testdir",
+				Format:      "json",
+				Concurrency: runtime.NumCPU(),
+				Destination: "testdir.json",
+				LogLevel:    string(shared.LogLevelWarn),
+			},
+		},
+		{
+			name: "format is trimmed",
+			args: []string{testutil.TestCLIFlagSource, "testdir", testutil.TestCLIFlagFormat, " yaml "},
+			want: &Flags{
+				SourceDir:   "testdir",
+				Format:      "yaml",
+				Concurrency: runtime.NumCPU(),
+				Destination: "testdir.yaml",
+				LogLevel:    string(shared.LogLevelWarn),
+			},
 		},
 		{
 			name:        "missing source directory",
@@ -177,18 +202,6 @@ func TestParseFlags(t *testing.T) {
 			args:        []string{testutil.TestCLIFlagSource, "testdir", testutil.TestCLIFlagFormat, "invalid"},
 			wantErr:     true,
 			errContains: "validating output format",
-		},
-		{
-			name:        "invalid concurrency zero",
-			args:        []string{testutil.TestCLIFlagSource, "testdir", testutil.TestCLIFlagConcurrency, "0"},
-			wantErr:     true,
-			errContains: testutil.TestOpValidatingConcurrency,
-		},
-		{
-			name:        "negative concurrency",
-			args:        []string{testutil.TestCLIFlagSource, "testdir", testutil.TestCLIFlagConcurrency, "-1"},
-			wantErr:     true,
-			errContains: testutil.TestOpValidatingConcurrency,
 		},
 		{
 			// flag stops parsing at "stray"; the flags after it used to be dropped.
@@ -280,28 +293,6 @@ func TestFlagsvalidate(t *testing.T) {
 			errContains: "validating output format",
 		},
 		{
-			name: "zero concurrency",
-			flags: &Flags{
-				SourceDir:   tempDir,
-				Format:      "markdown",
-				Concurrency: 0,
-				LogLevel:    "warn",
-			},
-			wantErr:     true,
-			errContains: testutil.TestOpValidatingConcurrency,
-		},
-		{
-			name: "negative concurrency",
-			flags: &Flags{
-				SourceDir:   tempDir,
-				Format:      "json",
-				Concurrency: -1,
-				LogLevel:    "warn",
-			},
-			wantErr:     true,
-			errContains: testutil.TestOpValidatingConcurrency,
-		},
-		{
 			name: "invalid log level",
 			flags: &Flags{
 				SourceDir:   tempDir,
@@ -377,7 +368,7 @@ func TestFlagssetDefaultDestination(t *testing.T) {
 				Format:    "markdown",
 				LogLevel:  "warn",
 			},
-			wantDestination: baseName + ".markdown",
+			wantDestination: baseName + ".md",
 			wantErr:         false,
 		},
 		{
@@ -418,8 +409,8 @@ func TestFlagssetDefaultDestination(t *testing.T) {
 				Format:    "markdown",
 				LogLevel:  "warn",
 			},
-			wantDestination: "exist.markdown", // Based on filepath.Base of the path
-			wantErr:         false,            // AbsolutePath doesn't validate existence, only converts to absolute
+			wantDestination: "exist.md", // Based on filepath.Base of the path
+			wantErr:         false,      // filepath.Abs does not check existence
 		},
 	}
 
@@ -433,39 +424,43 @@ func TestFlagssetDefaultDestination(t *testing.T) {
 	}
 }
 
-func TestParseFlagsSingleton(t *testing.T) {
-	// Capture and restore original os.Args
-	origArgs := os.Args
-	defer func() { os.Args = origArgs }()
-
-	resetFlagsState()
-	tempDir := t.TempDir()
-
-	// First call
-	setupCommandLineArgs([]string{testutil.TestCLIFlagSource, tempDir, testutil.TestCLIFlagFormat, "markdown"})
-	flags1, err := ParseFlags()
-	if err != nil {
-		t.Fatalf("First ParseFlags() failed: %v", err)
+// TestParseFlagsErrorsAreStructured verifies ParseFlags fails with a
+// StructuredError carrying the code main's formatter picks suggestions by. An
+// undefined flag, a missing -source and an invalid -log-level were plain
+// errors, formatted only because run's "parsing flags" prefix contains "flag".
+func TestParseFlagsErrorsAreStructured(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		code string
+	}{
+		{"undefined flag", []string{"-bogus"}, shared.CodeValidationArgument},
+		{"missing source", []string{testutil.TestCLIFlagFormat, "json"}, shared.CodeValidationRequired},
+		{
+			"invalid log level",
+			[]string{testutil.TestCLIFlagSource, testDirPlaceholder, "-log-level", "loud"},
+			shared.CodeValidationArgument,
+		},
 	}
 
-	// Second call should return the same instance
-	flags2, err := ParseFlags()
-	if err != nil {
-		t.Fatalf("Second ParseFlags() failed: %v", err)
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			origArgs := os.Args
+			t.Cleanup(func() { os.Args = origArgs })
+			args, _ := setupTestArgs(t, tt.args, nil)
+			setupCommandLineArgs(args)
 
-	if flags1 != flags2 {
-		t.Error("ParseFlags() should return singleton instance, got different pointers")
+			_, err := ParseFlags()
+
+			var se *shared.StructuredError
+			if !errors.As(err, &se) || se.Code != tt.code {
+				t.Errorf("ParseFlags() error = %v, want a StructuredError with code %s", err, tt.code)
+			}
+		})
 	}
 }
 
 // Helper functions
-
-// resetFlagsState resets the global flags state for testing.
-func resetFlagsState() {
-	flagsParsed = false
-	globalFlags = nil
-}
 
 // setupCommandLineArgs sets up command line arguments for testing.
 func setupCommandLineArgs(args []string) {
@@ -474,13 +469,7 @@ func setupCommandLineArgs(args []string) {
 
 // containsFlag checks if a flag is present in the arguments.
 func containsFlag(args []string, flagName string) bool {
-	for _, arg := range args {
-		if arg == flagName {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(args, flagName)
 }
 
 // verifyFlags compares two Flags structs for testing.
@@ -521,117 +510,6 @@ func verifyFlags(t *testing.T, got, want *Flags) {
 		t.Errorf("NoUI = %v, want %v", got.NoUI, want.NoUI)
 	}
 }
-
-// TestResetFlags tests the ResetFlags function.
-func TestResetFlags(t *testing.T) {
-	// Save original state
-	originalArgs := os.Args
-	originalFlagsParsed := flagsParsed
-	originalGlobalFlags := globalFlags
-	originalCommandLine := flag.CommandLine
-
-	defer func() {
-		// Restore original state
-		os.Args = originalArgs
-		flagsParsed = originalFlagsParsed
-		globalFlags = originalGlobalFlags
-		flag.CommandLine = originalCommandLine
-	}()
-
-	// Simplified test cases to reduce complexity
-	testCases := map[string]func(t *testing.T){
-		"reset after flags have been parsed": func(t *testing.T) {
-			srcDir := t.TempDir()
-			testutil.CreateTestFile(t, srcDir, "test.txt", []byte("test"))
-			os.Args = []string{"test", "-source", srcDir, "-destination", "out.json"}
-
-			// Parse flags first
-			if _, err := ParseFlags(); err != nil {
-				t.Fatalf("Setup failed: %v", err)
-			}
-		},
-		"reset with clean state": func(t *testing.T) {
-			if flagsParsed {
-				t.Log("Note: flagsParsed was already true at start")
-			}
-		},
-		"multiple resets": func(t *testing.T) {
-			srcDir := t.TempDir()
-			testutil.CreateTestFile(t, srcDir, "test.txt", []byte("test"))
-			os.Args = []string{"test", "-source", srcDir, "-destination", "out.json"}
-
-			if _, err := ParseFlags(); err != nil {
-				t.Fatalf("Setup failed: %v", err)
-			}
-		},
-	}
-
-	for name, setup := range testCases {
-		t.Run(name, func(t *testing.T) {
-			// Setup test scenario
-			setup(t)
-
-			// Call ResetFlags
-			ResetFlags()
-
-			// Basic verification that reset worked
-			if flagsParsed {
-				t.Error("flagsParsed should be false after ResetFlags()")
-			}
-			if globalFlags != nil {
-				t.Error("globalFlags should be nil after ResetFlags()")
-			}
-		})
-	}
-}
-
-// TestResetFlags_Integration tests ResetFlags in integration scenarios.
-func TestResetFlagsIntegration(t *testing.T) {
-	// This test verifies that ResetFlags properly resets the internal state
-	// to allow multiple calls to ParseFlags in test scenarios.
-
-	// Note: This test documents the expected behavior of ResetFlags
-	// The actual integration with ParseFlags is already tested in main tests
-	// where ResetFlags is used to enable proper test isolation.
-
-	t.Run("state_reset_behavior", func(t *testing.T) {
-		// Test behavior is already covered in TestResetFlags
-		// This is mainly for documentation of the integration pattern
-
-		t.Log("ResetFlags integration behavior:")
-		t.Log("1. Resets flagsParsed to false")
-		t.Log("2. Sets globalFlags to nil")
-		t.Log("3. Leaves flag.CommandLine untouched (ParseFlags uses its own FlagSet)")
-		t.Log("4. Allows subsequent ParseFlags calls")
-
-		// The actual mechanics are tested in TestResetFlags
-		// This test serves to document the integration contract
-
-		// Reset state (this should not panic)
-		ResetFlags()
-
-		// Verify basic state expectations
-		if flagsParsed {
-			t.Error("flagsParsed should be false after ResetFlags")
-		}
-		if globalFlags != nil {
-			t.Error("globalFlags should be nil after ResetFlags")
-		}
-		before := flag.CommandLine
-		ResetFlags()
-		if flag.CommandLine != before {
-			t.Error("ResetFlags must not replace flag.CommandLine (drops testing flags)")
-		}
-	})
-}
-
-// Benchmarks for flag-related operations.
-// While flag parsing is a one-time startup operation, these benchmarks
-// document baseline performance and catch regressions if parsing logic becomes more complex.
-//
-// Note: ParseFlags benchmarks are omitted because resetFlagsState() interferes with
-// Go's testing framework flags. The core operations (setDefaultDestination, validate)
-// are benchmarked instead.
 
 // BenchmarkSetDefaultDestination measures the setDefaultDestination operation.
 func BenchmarkSetDefaultDestination(b *testing.B) {

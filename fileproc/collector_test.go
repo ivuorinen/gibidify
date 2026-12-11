@@ -10,6 +10,7 @@ import (
 	"github.com/ivuorinen/gibidify/config"
 	"github.com/ivuorinen/gibidify/fileproc"
 	"github.com/ivuorinen/gibidify/shared"
+	"github.com/ivuorinen/gibidify/testutil"
 )
 
 // TestCollectFiles tests the actual CollectFiles function with a real directory.
@@ -94,15 +95,8 @@ func TestCollectFilesReportsOversizedFiles(t *testing.T) {
 	config.SetDefaultConfig()
 	config.Set(shared.ConfigKeyFileSizeLimit, shared.ConfigFileSizeLimitMin)
 
-	var logs strings.Builder
-	logger := shared.GetLogger()
-	logger.SetLevel(shared.LogLevelWarn)
-	origOutput := logger.Output()
-	logger.SetOutput(&logs)
-	t.Cleanup(func() {
-		logger.SetOutput(origOutput)
-		config.Reset()
-	})
+	t.Cleanup(config.Reset)
+	logs := testutil.CaptureLogs(t, shared.LogLevelWarn)
 
 	tmpDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(tmpDir, "small.go"), []byte("package a\n"), 0o600); err != nil {

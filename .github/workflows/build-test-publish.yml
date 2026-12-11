@@ -21,6 +21,7 @@ jobs:
   test:
     name: Run Tests with Coverage and SARIF
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     permissions:
       contents: read # checkout; upload-artifact needs no token scope
@@ -34,7 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: ./.github/actions/setup # zizmor: ignore[self-repository] actionlint rejects the $/ form
+        uses: ./.github/actions/setup
 
       - name: Download dependencies
         shell: bash
@@ -96,6 +97,7 @@ jobs:
     name: Build Binaries
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     permissions:
       contents: read # checkout; upload-artifact needs no token scope
@@ -117,7 +119,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
-        uses: ./.github/actions/setup # zizmor: ignore[self-repository] actionlint rejects the $/ form
+        uses: ./.github/actions/setup
 
       - name: Download dependencies
         run: go mod download

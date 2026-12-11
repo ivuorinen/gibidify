@@ -68,6 +68,27 @@ func TestSuppressLogs(t *testing.T) {
 	verifyRestoredLog(t, stderr, logs)
 }
 
+// TestCaptureLogs verifies CaptureLogs collects output at the requested level
+// and, when the test ends, restores the previous writer and the default warn
+// level, so a debug capture does not leak debug lines into later tests.
+func TestCaptureLogs(t *testing.T) {
+	_, outer := redirectOutput(t)
+	logger := shared.GetLogger()
+
+	t.Run("capture", func(t *testing.T) {
+		logs := CaptureLogs(t, shared.LogLevelDebug)
+		logger.Debugf("captured debug")
+		AssertLogged(t, logs, shared.LogLevelDebug, "captured debug")
+	})
+
+	logger.Debugf("debug after capture")
+	logger.Warnf("warn after capture")
+	got := outer.String()
+	if strings.Contains(got, "debug after capture") || !strings.Contains(got, "warn after capture") {
+		t.Errorf("logger output after CaptureLogs ended = %q, want only the warn line", got)
+	}
+}
+
 // TestSuppressAllOutput verifies stdout, stderr and the logger go to the null
 // device until restore puts the originals back and closes the null device.
 func TestSuppressAllOutput(t *testing.T) {

@@ -8,13 +8,6 @@ type FileData struct {
 	Language string `json:"language" yaml:"language"`
 }
 
-// OutputData represents the full output structure.
-type OutputData struct {
-	Prefix string     `json:"prefix,omitempty" yaml:"prefix,omitempty"`
-	Suffix string     `json:"suffix,omitempty" yaml:"suffix,omitempty"`
-	Files  []FileData `json:"files"            yaml:"files"`
-}
-
 // FormatWriter defines the interface for format-specific writers.
 type FormatWriter interface {
 	Start(prefix, suffix string) error

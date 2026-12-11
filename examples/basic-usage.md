@@ -17,6 +17,9 @@ gibidify -source ./src -format json -destination code-dump.json
 
 # Aggregate with custom worker count
 gibidify -source ./project -format yaml -destination project.yaml -concurrency 8
+
+# Without -format, the destination's extension picks it (markdown here)
+gibidify -source . -destination output.md
 ```
 
 ## With Configuration File
@@ -159,7 +162,8 @@ resourceLimits:
 2. **Configure File Limits**: Set `fileSizeLimit` and `resourceLimits` for your
     use case
 3. **Check Counts**: `--verbose` (shorthand for `--log-level info`) logs how
-    many files were processed, skipped and failed
+    many files were processed, skipped and failed; `--log-level debug` also
+    logs why each skipped file was left out
 4. **Use Progress Indicators**: Progress bars show on interactive terminals;
     disable with `--no-progress`
 

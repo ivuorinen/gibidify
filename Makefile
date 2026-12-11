@@ -1,8 +1,9 @@
 # gibidify Makefile
 
 .PHONY: help all build install
-.PHONY: test test-verbose test-coverage
+.PHONY: test test-verbose test-coverage test-branch-coverage
 .PHONY: fmt fmt-check lint lint-go lint-static lint-sec lint-yaml lint-yamllint lint-actions lint-make lint-md lint-shell lint-docker lint-sast
+.PHONY: dupl deadcode
 .PHONY: ci
 .PHONY: security security-full vuln-check gosec-sarif vuln-sarif
 .PHONY: clean update-deps dev-setup hooks-setup
@@ -16,12 +17,10 @@ MISE := mise exec --
 
 LDFLAGS    := -s -w
 LOCAL_PKG  := github.com/ivuorinen/gibidify
-# yamllint and markdownlint-cli2 ignore .gitignore, so they get the files git would track
+# yamllint ignores .gitignore, so it gets the files git would track
 # (wildcard drops paths deleted from the worktree but still in the index).
 # .mise/locks/ holds mise's generated dependency locks.
 YAML_FILES  = $(filter-out .mise/%,$(wildcard $(shell git ls-files --cached --others --exclude-standard '*.yml' '*.yaml')))
-# The findings INDEX.md is generated (findings.py index) with fixed-width paths.
-MD_FILES    = $(filter-out docs/audit/findings/INDEX.md,$(wildcard $(shell git ls-files --cached --others --exclude-standard '*.md')))
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -50,6 +49,12 @@ test-verbose: ## Run tests with verbose output
 test-coverage: ## Run tests with coverage profile + HTML report
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 	go tool cover -html=coverage.out -o coverage.html
+
+# gobco checks one package per run and lists every branch the tests never take.
+test-branch-coverage: ## Report branch coverage per package (gobco)
+	@for pkg in $$(go list -f '{{.Dir}}' ./...); do \
+		$(MISE) gobco -branch "$$pkg" || exit 1; \
+	done
 
 # Format / lint --------------------------------------------------------------
 
@@ -80,15 +85,14 @@ lint-yaml: ## Run only YAML formatter check (yamlfmt -lint)
 lint-yamllint: ## Run yamllint in strict mode
 	$(MISE) yamllint --strict $(YAML_FILES)
 
-lint-actions: ## Run GitHub Actions linters (actionlint + zizmor)
-	$(MISE) actionlint .github/workflows/*.yml
-	$(MISE) zizmor --no-progress .github
+lint-actions: ## Run GitHub Actions linter (jactionlint; warnings fail too)
+	$(MISE) jactionlint --strict-exit
 
 lint-make: ## Run only Makefile linter (checkmake)
 	$(MISE) checkmake --config=.checkmake Makefile
 
-lint-md: ## Run only Markdown linter (markdownlint-cli2)
-	$(MISE) markdownlint-cli2 $(MD_FILES)
+lint-md: ## Run only Markdown linter (rumdl; reads .gitignore and .rumdl.toml)
+	$(MISE) rumdl check .
 
 lint-shell: ## Check shell script formatting (shfmt)
 	$(MISE) shfmt -d .
@@ -97,10 +101,23 @@ lint-docker: ## Scan the Dockerfiles for misconfigurations (trivy)
 	$(MISE) trivy config --exit-code 1 Dockerfile
 	$(MISE) trivy config --exit-code 1 Dockerfile.release
 
+# The p/ packs leave out Go's audit rules, such as dangerous-exec-command;
+# r/go.lang.security.audit carries them. .semgrepignore replaces opengrep's
+# built-in ignore list, which skips every *_test.go file.
 lint-sast: ## Static analysis with opengrep registry rule packs
 	$(MISE) opengrep scan --error --quiet \
 		--config p/golang --config p/secrets --config p/github-actions \
-		--config p/dockerfile --config p/security-audit --config p/trailofbits .
+		--config p/dockerfile --config p/security-audit --config p/trailofbits \
+		--config r/go.lang.security.audit .
+
+# Analysis (reports, not run by lint) ----------------------------------------
+
+dupl: ## Report duplicated code, tests included (dupl)
+	$(MISE) dupl .
+
+# deadcode starts from main, so a function only tests call is listed too.
+deadcode: ## Report functions unreachable from main (deadcode)
+	$(MISE) deadcode .
 
 # CI -------------------------------------------------------------------------
 

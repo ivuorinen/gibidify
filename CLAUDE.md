@@ -34,13 +34,15 @@ Size limit 5MB, ignore dirs, custom types, max file count/total size caps
 
 **Linter**: revive (comprehensive rule set migrated from golangci-lint)
 **Command**: `make lint` (prek runs every hook: go vet, revive, staticcheck,
-gosec, govulncheck, actionlint, zizmor, editorconfig-checker, markdownlint,
-yamlfmt, yamllint)
+gosec, govulncheck, jactionlint, editorconfig-checker, rumdl, yamlfmt,
+yamllint)
 **Complexity**: cognitive-complexity ≤15, cyclomatic ≤15, max-control-nesting ≤5
 **Security**: unhandled errors, secure coding patterns, credential detection
 **Performance**: optimize-operands-order, string-format, range optimizations
 **Format**: line-length ≤120 chars, EditorConfig (LF, tabs), gofmt/goimports
 **Testing**: error handling best practices, 0 tolerance policy
+**Reports** (not run by `make lint`): `make dupl` (duplicated code) and
+`make deadcode` (functions unreachable from main, so test-only hooks show up)
 
 **CRITICAL**: All rules are non-negotiable unless the user explicitly asks to
 change one (see revive.toml Restrictions below).
@@ -51,6 +53,11 @@ user instead of suppressing it.
 
 **Coverage**: run `go test -cover ./...` for current numbers (per-package; not
 pinned in this doc to avoid drift)
+**Branch coverage**: `make test-branch-coverage` (gobco) lists each condition
+the tests never take one way; every TestMain must be
+`os.Exit(testutil.RunIsolated(m))`, the form gobco can instrument. If a
+package needs setup that form cannot hold, ask the user before writing a
+different TestMain
 **Patterns**: Table-driven tests, shared testutil helpers, mock objects, error
 assertions
 **Race detection**, benchmarks, comprehensive integration tests
@@ -58,12 +65,15 @@ assertions
 ## Development Patterns
 
 **Logging**: Use `shared.GetLogger()` for all logging (stdlib `log/slog`
-backend). Default level `warn`, set via `--log-level` flag
+backend). Default level `warn`, set via `--log-level` flag. Warn is for what
+the user may not expect (a file they want left out); Debug explains decisions
+taken as configured (each skip reason, file read, output step)
 **Error Handling**: Use `shared.WrapError` family for structured errors with
 context
 **File reading**: Files are buffered whole, capped at `fileSizeLimit`
 (`fileproc/processor.go`); there is no streaming path
-**Context**: Use `shared.CheckContextCancellation` for standardized cancellation
+**Context**: Check `ctx.Err()` before starting work; `select` on `ctx.Done()`
+around channel sends
 **Testing**: Use `testutil.*` helpers for directory setup, error assertions
 **Validation**: Centralized in `config/validation.go` with structured error
 collection

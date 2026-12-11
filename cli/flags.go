@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/ivuorinen/gibidify/config"
 	"github.com/ivuorinen/gibidify/shared"
@@ -29,32 +31,17 @@ type Flags struct {
 	IncludeSensitive bool
 }
 
-var (
-	flagsParsed bool
-	globalFlags *Flags
-)
-
-// ResetFlags resets the global flag parsing state for testing.
-// This function should only be used in tests to ensure proper isolation.
-// It deliberately leaves flag.CommandLine alone: ParseFlags uses its own
-// FlagSet, and replacing CommandLine drops the testing package's flags, which
-// panics under `go test -count=N`.
-func ResetFlags() {
-	flagsParsed = false
-	globalFlags = nil
-}
-
-// ParseFlags parses and validates CLI flags.
+// ParseFlags parses and validates the flags in os.Args. Each call parses
+// afresh: main calls it once, and a cached result only made tests reset it.
+// It uses its own FlagSet, so flag.CommandLine (which holds the testing
+// package's flags) is never touched.
 func ParseFlags() (*Flags, error) {
-	if flagsParsed {
-		return globalFlags, nil
-	}
-
 	flags := &Flags{}
 	fs := newFlagSet(flags)
 
 	if err := fs.Parse(os.Args[1:]); err != nil {
-		return nil, err
+		// Wrapped, flag.ErrHelp still matches errors.Is in main.
+		return nil, shared.WrapError(err, shared.ErrorTypeValidation, shared.CodeValidationArgument, "invalid flags")
 	}
 
 	if err := rejectArguments(fs); err != nil {
@@ -66,10 +53,13 @@ func ParseFlags() (*Flags, error) {
 		flags.LogLevel = string(shared.LogLevelInfo)
 	}
 
+	// Validation, the comparison with the destination's extension and the
+	// default destination's extension use the normalized format, the exact
+	// value StartWriter switches on.
+	flags.Format = strings.ToLower(strings.TrimSpace(flags.Format))
+
 	// --version is a terminal action that does not require source/destination validation.
 	if flags.ShowVersion {
-		flagsParsed = true
-		globalFlags = flags
 		return flags, nil
 	}
 
@@ -77,12 +67,13 @@ func ParseFlags() (*Flags, error) {
 		return nil, err
 	}
 
-	if err := flags.setDefaultDestination(); err != nil {
+	if err := flags.matchFormatToDestination(isFlagSet(fs, shared.CLIArgFormat)); err != nil {
 		return nil, err
 	}
 
-	flagsParsed = true
-	globalFlags = flags
+	if err := flags.setDefaultDestination(); err != nil {
+		return nil, err
+	}
 
 	return flags, nil
 }
@@ -94,7 +85,8 @@ func newFlagSet(flags *Flags) *flag.FlagSet {
 	fs.StringVar(&flags.Destination, "destination", "", "Output file to write aggregated code")
 	fs.StringVar(&flags.Prefix, "prefix", "", "Text to add at the beginning of the output file")
 	fs.StringVar(&flags.Suffix, "suffix", "", "Text to add at the end of the output file")
-	fs.StringVar(&flags.Format, shared.CLIArgFormat, shared.FormatJSON, "Output format (json, markdown, yaml)")
+	fs.StringVar(&flags.Format, shared.CLIArgFormat, shared.FormatJSON,
+		"Output format (json, markdown, yaml); if omitted, the -destination extension picks it when it names one")
 	fs.IntVar(&flags.Concurrency, shared.CLIArgConcurrency, runtime.NumCPU(),
 		"Number of concurrent workers (default: number of CPU cores)")
 	fs.BoolVar(&flags.NoColors, "no-colors", false, "Disable colored output")
@@ -141,10 +133,13 @@ func isFlagSet(fs *flag.FlagSet, name string) bool {
 	return set
 }
 
-// validate validates the CLI flags.
+// validate validates the CLI flags. -concurrency is checked by main once the
+// config file, which can lower its ceiling, has been loaded.
 func (f *Flags) validate() error {
 	if f.SourceDir == "" {
-		return NewCLIMissingSourceError()
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation, shared.CodeValidationRequired, "source directory is required", "", nil,
+		)
 	}
 
 	// Validate source path for security
@@ -157,28 +152,80 @@ func (f *Flags) validate() error {
 		return fmt.Errorf("validating output format: %w", err)
 	}
 
-	// Validate concurrency
-	if err := config.ValidateConcurrency(f.Concurrency); err != nil {
-		return fmt.Errorf("validating concurrency: %w", err)
-	}
-
 	// Validate log level
 	if !shared.ValidateLogLevel(f.LogLevel) {
-		return fmt.Errorf("invalid log level: %s (must be: debug, info, warn, error)", f.LogLevel)
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation,
+			shared.CodeValidationArgument,
+			fmt.Sprintf("invalid log level: %s (must be: debug, info, warn, error)", f.LogLevel),
+			"",
+			map[string]any{"log_level": f.LogLevel},
+		)
 	}
 
 	return nil
 }
 
-// setDefaultDestination sets the default destination if not provided.
+// matchFormatToDestination makes the format and the destination's extension
+// agree. Without -format, an extension that names a format picks it, so
+// -destination out.md writes markdown instead of the json default. With
+// -format, another format's extension is an error: markdown in out.json is a
+// slip, not a choice. An extension naming no format (.txt, none, a device)
+// leaves the format alone, and a default destination takes its extension from
+// the format, so it always agrees.
+func (f *Flags) matchFormatToDestination(formatGiven bool) error {
+	ext := filepath.Ext(f.Destination)
+	extFormat := formatForExtension(ext)
+
+	switch {
+	case extFormat == "" || extFormat == f.Format:
+		return nil
+	case !formatGiven:
+		f.Format = extFormat
+
+		return nil
+	default:
+		return shared.NewStructuredError(
+			shared.ErrorTypeValidation,
+			shared.CodeValidationFormatMismatch,
+			fmt.Sprintf("-format %s does not match the %s extension of %s", f.Format, ext, f.Destination),
+			"",
+			map[string]any{"format": f.Format, "destination": f.Destination},
+		)
+	}
+}
+
+// formatForExtension returns the output format a file extension names, or ""
+// when it names none. Case is ignored, so OUT.MD is markdown too.
+func formatForExtension(ext string) string {
+	switch strings.ToLower(ext) {
+	case ".json":
+		return shared.FormatJSON
+	case ".yaml", ".yml":
+		return shared.FormatYAML
+	case ".md", ".markdown":
+		return shared.FormatMarkdown
+	default:
+		return ""
+	}
+}
+
+// setDefaultDestination sets the default destination if not provided: the
+// source directory's name with the format's extension, which is the format's
+// name except for markdown, written .md as markdown files usually are.
 func (f *Flags) setDefaultDestination() error {
 	if f.Destination == "" {
-		absRoot, err := shared.AbsolutePath(f.SourceDir)
+		absRoot, err := filepath.Abs(f.SourceDir)
 		if err != nil {
-			return fmt.Errorf("getting absolute path: %w", err)
+			return shared.WrapError(
+				err, shared.ErrorTypeFileSystem, shared.CodeFSPathResolution, "cannot resolve source path",
+			).WithFilePath(f.SourceDir)
 		}
-		baseName := shared.BaseName(absRoot)
-		f.Destination = baseName + "." + f.Format
+		ext := "." + f.Format
+		if f.Format == shared.FormatMarkdown {
+			ext = ".md"
+		}
+		f.Destination = shared.BaseName(absRoot) + ext
 	}
 
 	// Validate destination path for security

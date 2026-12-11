@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ivuorinen/gibidify/cli"
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
@@ -18,18 +17,12 @@ const (
 	testFileCount = 1000
 )
 
-// resetFlagState resets the cli global flag state to allow multiple test runs.
-func resetFlagState() {
-	cli.ResetFlags()
-}
-
 // TestIntegrationFullCLI simulates a full run of the CLI application using adaptive concurrency.
 func TestIntegrationFullCLI(t *testing.T) {
 	// Suppress logs for cleaner test output
 	restore := testutil.SuppressAllOutput(t)
 	defer restore()
 
-	resetFlagState()
 	srcDir := setupTestFiles(t)
 	outFilePath := setupOutputFile(t)
 	setupCLIArgs(srcDir, outFilePath)
@@ -84,7 +77,6 @@ func TestIntegrationCancellation(t *testing.T) {
 	restore := testutil.SuppressAllOutput(t)
 	defer restore()
 
-	resetFlagState()
 	// Create a temporary source directory with many files to simulate a long-running process.
 	srcDir := t.TempDir()
 
@@ -162,9 +154,6 @@ func BenchmarkRun(b *testing.B) {
 
 		outFilePath := filepath.Join(outDir, "output.md")
 
-		// Reset flags for each iteration
-		cli.ResetFlags()
-
 		os.Args = []string{"gibidify", "-source", srcDir, "-destination", outFilePath, "-no-ui"}
 
 		if err := run(ctx); err != nil {
@@ -202,9 +191,6 @@ func BenchmarkRunLargeFiles(b *testing.B) {
 		}
 
 		outFilePath := filepath.Join(outDir, "output.md")
-
-		// Reset flags for each iteration
-		cli.ResetFlags()
 
 		os.Args = []string{"gibidify", "-source", srcDir, "-destination", outFilePath, "-no-ui"}
 

@@ -39,6 +39,15 @@ var suggestionCases = []struct {
 		notWant: "Use a supported format",
 	},
 	{
+		// The format is supported; it only disagrees with the extension, so
+		// listing the supported formats would send the user the wrong way.
+		name:    "validation format mismatch",
+		errType: shared.ErrorTypeValidation,
+		code:    shared.CodeValidationFormatMismatch,
+		want:    []string{"Omit -format", "change the destination's extension to match -format"},
+		notWant: "Use a supported format",
+	},
+	{
 		name:    "validation other code",
 		errType: shared.ErrorTypeValidation,
 		code:    shared.CodeValidationArgument,
@@ -55,7 +64,7 @@ var suggestionCases = []struct {
 	{
 		name:    "processing other code",
 		errType: shared.ErrorTypeProcessing,
-		code:    shared.CodeProcessingEncode,
+		code:    "OTHER",
 		want:    []string{"Try reducing concurrency: -concurrency 1", "system resources"},
 		notWant: "not corrupted",
 	},
