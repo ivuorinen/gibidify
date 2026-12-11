@@ -56,11 +56,10 @@ func TestCollectFilesBinaryCheck(t *testing.T) {
 		{Name: "keep.go", Content: "package main"},
 	})
 
-	// Reset and load default config
+	// Reset and load default config. The file-type registry already holds the
+	// built-in tables: the only test in this binary that configures it,
+	// TestConfigureFromSettings, restores them in t.Cleanup.
 	testutil.ResetConfig(t, "")
-
-	// Reset FileTypeRegistry to ensure clean state
-	fileproc.ResetRegistryForTesting()
 
 	// Run walker
 	found, _, err := fileproc.CollectFiles(rootDir, fileproc.WalkOptions{})
