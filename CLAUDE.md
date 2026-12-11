@@ -55,7 +55,9 @@ user instead of suppressing it.
 pinned in this doc to avoid drift)
 **Branch coverage**: `make test-branch-coverage` (gobco) lists each condition
 the tests never take one way; every TestMain must be
-`os.Exit(testutil.RunIsolated(m))`, the form gobco can instrument
+`os.Exit(testutil.RunIsolated(m))`, the form gobco can instrument. If a
+package needs setup that form cannot hold, ask the user before writing a
+different TestMain
 **Patterns**: Table-driven tests, shared testutil helpers, mock objects, error
 assertions
 **Race detection**, benchmarks, comprehensive integration tests
