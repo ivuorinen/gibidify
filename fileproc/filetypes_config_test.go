@@ -109,24 +109,22 @@ func TestConfigureFromSettings(t *testing.T) {
 // checkRegistry reports every file name in want that r classifies otherwise.
 func checkRegistry(t *testing.T, r *FileTypeRegistry, want registryWant) {
 	t.Helper()
-	for _, name := range want.images {
-		if !r.IsImage(name) {
-			t.Errorf("IsImage(%q) = false, want true", name)
-		}
+	classifications := []struct {
+		method string
+		is     func(string) bool
+		names  []string
+		want   bool
+	}{
+		{"IsImage", r.IsImage, want.images, true},
+		{"IsImage", r.IsImage, want.notImages, false},
+		{"IsBinary", r.IsBinary, want.binaries, true},
+		{"IsBinary", r.IsBinary, want.notBinaries, false},
 	}
-	for _, name := range want.notImages {
-		if r.IsImage(name) {
-			t.Errorf("IsImage(%q) = true, want false", name)
-		}
-	}
-	for _, name := range want.binaries {
-		if !r.IsBinary(name) {
-			t.Errorf("IsBinary(%q) = false, want true", name)
-		}
-	}
-	for _, name := range want.notBinaries {
-		if r.IsBinary(name) {
-			t.Errorf("IsBinary(%q) = true, want false", name)
+	for _, c := range classifications {
+		for _, name := range c.names {
+			if got := c.is(name); got != c.want {
+				t.Errorf("%s(%q) = %v, want %v", c.method, name, got, c.want)
+			}
 		}
 	}
 	for name, lang := range want.languages {

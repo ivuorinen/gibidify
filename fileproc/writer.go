@@ -34,6 +34,7 @@ func StartWriter(outFile *os.File, writeCh <-chan WriteRequest, format, prefix, 
 		writer = NewYAMLWriter(buffered)
 	default:
 		for range writeCh {
+			// Discard: the requests are drained only so producers never block.
 		}
 
 		return shared.NewStructuredError(

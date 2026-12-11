@@ -162,7 +162,7 @@ func TestIgnoreReasonSkipsUnrelatableBase(t *testing.T) {
 	path := filepath.Join(dir, "debug.log")
 
 	// Control: the same pattern under a relatable base does ignore the path.
-	if got := ignoreReason(path, false, []ignoreRule{{gi: gi, base: dir, name: ".gitignore"}}); got == "" {
+	if ignoreReason(path, false, []ignoreRule{{gi: gi, base: dir, name: ".gitignore"}}) == "" {
 		t.Fatal("ignoreReason = \"\" under the file's own directory, want a reason")
 	}
 	if got := ignoreReason(path, false, []ignoreRule{{gi: gi, base: "relative"}}); got != "" {
