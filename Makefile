@@ -101,10 +101,14 @@ lint-docker: ## Scan the Dockerfiles for misconfigurations (trivy)
 	$(MISE) trivy config --exit-code 1 Dockerfile
 	$(MISE) trivy config --exit-code 1 Dockerfile.release
 
+# The p/ packs leave out Go's audit rules, such as dangerous-exec-command;
+# r/go.lang.security.audit carries them. .semgrepignore replaces opengrep's
+# built-in ignore list, which skips every *_test.go file.
 lint-sast: ## Static analysis with opengrep registry rule packs
 	$(MISE) opengrep scan --error --quiet \
 		--config p/golang --config p/secrets --config p/github-actions \
-		--config p/dockerfile --config p/security-audit --config p/trailofbits .
+		--config p/dockerfile --config p/security-audit --config p/trailofbits \
+		--config r/go.lang.security.audit .
 
 # Analysis (reports, not run by lint) ----------------------------------------
 

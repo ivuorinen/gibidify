@@ -67,6 +67,9 @@ func TestMainExitsWithStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("locating the test binary: %v", err)
 	}
+	// exe is this test binary and the arguments are fixed, so no input reaches
+	// the command; opengrep flags any non-constant command name.
+	// nosemgrep
 	cmd := exec.CommandContext( // #nosec G204 -- runs this test binary itself with fixed arguments
 		t.Context(), exe, "-test.run=^"+t.Name()+"$", "--", testutil.TestCLIFlagNoUI,
 	)
