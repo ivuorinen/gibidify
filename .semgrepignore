@@ -1,0 +1,4 @@
+# opengrep (make lint-sast) reads this file in place of its built-in ignore
+# list, which skips every *_test.go file, test/ and vendor/. Tests run with the
+# developer's permissions and build subprocesses, so they are scanned too.
+# Paths .gitignore lists are still skipped.
