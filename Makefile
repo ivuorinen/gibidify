@@ -69,8 +69,11 @@ lint-go: ## Run only Go linters (vet + revive)
 lint-static: ## Run staticcheck
 	$(MISE) staticcheck ./...
 
-lint-sec: ## Run gosec on code and tests (alias for `make security`)
-	$(MISE) gosec -quiet -tests ./...
+# -terse, not -quiet: with no issues found, -quiet exits 0 even when packages
+# fail to type-check, so only CI's gosec-sarif caught those. -terse drops the
+# same per-file log and keeps the exit status.
+lint-sec: ## Run gosec on code and tests (`make security` without the per-file log)
+	$(MISE) gosec -terse -tests ./...
 
 lint-yaml: ## Run only YAML formatter check (yamlfmt -lint)
 	$(MISE) yamlfmt -lint -conf .yamlfmt.yml
