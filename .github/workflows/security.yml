@@ -105,6 +105,8 @@ jobs:
 
       # GitHub Actions linting (jactionlint)
       - name: Lint workflows
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # jactionlint --online: authenticated API lookups
         run: make lint-actions
 
       # Makefile Linting
