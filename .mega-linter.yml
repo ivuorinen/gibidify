@@ -12,6 +12,9 @@ FILEIO_REPORTER: false # Generate file.io report
 GITHUB_STATUS_REPORTER: true # Generate GitHub status report
 IGNORE_GENERATED_FILES: true # Ignore generated files
 JAVASCRIPT_DEFAULT_STYLE: prettier # Default style for JavaScript
+# Activates MARKDOWN_RUMDL (.rumdl.toml) and turns off MARKDOWN_MARKDOWNLINT:
+# each runs only when this names it, and the default is markdownlint.
+MARKDOWN_DEFAULT_STYLE: rumdl
 PRINT_ALPACA: false # Print Alpaca logo in console
 SARIF_REPORTER: true # Generate SARIF report
 SHOW_SKIPPED_LINTERS: false # Show skipped linters in MegaLinter log
@@ -22,6 +25,10 @@ DISABLE_LINTERS:
   - REPOSITORY_TRIVY
   - GO_GOLANGCI_LINT
   - YAML_PRETTIER
-
-ACTION_ZIZMOR_UNSECURED_ENV_VARIABLES:
-  - GITHUB_TOKEN
+  # jactionlint (security.yml, `make lint-actions`) replaces both.
+  - ACTION_ACTIONLINT
+  - ACTION_ZIZMOR
+  # No infrastructure-as-code here. Its other surfaces are covered: the
+  # Dockerfiles by trivy (`make lint-docker`) and hadolint, the workflows by
+  # jactionlint.
+  - REPOSITORY_CHECKOV

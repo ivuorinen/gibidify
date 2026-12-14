@@ -17,14 +17,14 @@ repos:
           - text
 
       - id: github-actions
-        name: actionlint + zizmor
+        name: jactionlint
         entry: make lint-actions
         language: system
         files: ^\.github/
         pass_filenames: false
 
-      - id: markdownlint
-        name: markdownlint
+      - id: rumdl
+        name: rumdl
         entry: make lint-md
         language: system
         types:
