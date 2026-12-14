@@ -22,7 +22,7 @@ goreleaser = "2.20.5"
 "go:github.com/securego/gosec/v2/cmd/gosec" = "v2.30.0"
 # jactionlint covers actionlint's checks and zizmor's audits, for workflows and
 # the composite action alike.
-jactionlint = "2.7.0"
+jactionlint = "v2.7.1"
 # github: backend, not the registry's aqua:opengrep/opengrep: opengrep 2.x renamed
 # its Linux assets (opengrep_manylinux_* became opengrep_linux_*) and the
 # aqua-registry recipe has no override for >= 2.0.0, so mise cannot resolve 2.x
