@@ -59,6 +59,34 @@ func TestParseFlagsFormatFromDestination(t *testing.T) {
 	}
 }
 
+// TestParseFlagsFormatFromUncleanDestination verifies the extension is read
+// from the path that is written: -destination out.md/ writes out.md, so it
+// picks markdown, and an explicit -format json is a mismatch. The raw string's
+// extension is empty, which kept the json default and skipped the check.
+func TestParseFlagsFormatFromUncleanDestination(t *testing.T) {
+	src := t.TempDir()
+	dest := filepath.Join(t.TempDir(), "out.md") + string(filepath.Separator)
+
+	t.Run("picks the format", func(t *testing.T) {
+		got, err := parseArgs(t, testutil.TestCLIFlagSource, src, testutil.TestCLIFlagDestination, dest)
+		testutil.MustSucceed(t, err, "ParseFlags")
+		if got.Format != shared.FormatMarkdown {
+			t.Errorf("Format = %q, want %q", got.Format, shared.FormatMarkdown)
+		}
+	})
+
+	t.Run("rejects another -format", func(t *testing.T) {
+		_, err := parseArgs(
+			t, testutil.TestCLIFlagSource, src, testutil.TestCLIFlagDestination, dest,
+			testutil.TestCLIFlagFormat, shared.FormatJSON,
+		)
+		se, ok := errors.AsType[*shared.StructuredError](err)
+		if !ok || se.Code != shared.CodeValidationFormatMismatch {
+			t.Errorf("ParseFlags() error = %v, want code %s", err, shared.CodeValidationFormatMismatch)
+		}
+	})
+}
+
 // TestParseFlagsRejectsFormatDestinationMismatch verifies an explicit -format
 // that disagrees with the destination's extension fails as a validation error
 // naming both, instead of writing one format under another's extension.

@@ -172,9 +172,10 @@ func (f *Flags) validate() error {
 // -format, another format's extension is an error: markdown in out.json is a
 // slip, not a choice. An extension naming no format (.txt, none, a device)
 // leaves the format alone, and a default destination takes its extension from
-// the format, so it always agrees.
+// the format, so it always agrees. The extension is read from the cleaned
+// path, the one validated and written, so out.md/ counts as out.md.
 func (f *Flags) matchFormatToDestination(formatGiven bool) error {
-	ext := filepath.Ext(f.Destination)
+	ext := filepath.Ext(filepath.Clean(f.Destination))
 	extFormat := formatForExtension(ext)
 
 	switch {
