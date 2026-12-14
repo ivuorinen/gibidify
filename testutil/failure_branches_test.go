@@ -127,6 +127,16 @@ var helperFailureCases = []helperFailureCase{
 	{"AssertLogged wrong level", func(tb testing.TB) {
 		AssertLogged(tb, bytes.NewBufferString("level=info msg=needle\n"), shared.LogLevelDebug, "needle")
 	}, false, `no debug log line containing "needle"`},
+	{"AssertLogged level named in the message", func(tb testing.TB) {
+		AssertLogged(
+			tb, bytes.NewBufferString("level=info msg=\"needle level=debug\"\n"), shared.LogLevelDebug, "needle",
+		)
+	}, false, `no debug log line containing "needle"`},
+	{"AssertNotLogged present line", func(tb testing.TB) {
+		AssertNotLogged(
+			tb, bytes.NewBufferString("not a record\nlevel=debug msg=needle\n"), shared.LogLevelDebug, "needle",
+		)
+	}, false, `unexpected debug log line containing "needle"`},
 }
 
 // TestHelperFailureBranches verifies each helper reports its failure through

@@ -348,14 +348,45 @@ func AssertErrorContains(t testing.TB, err error, expectedSubstring, operation s
 }
 
 // AssertLogged fails the test unless logs, as collected by CaptureLogs, holds a
-// line at level containing want. The level is checked on the same line, so a
-// message logged at the wrong level does not pass.
+// record at level whose message contains want. Records are read as logged
+// describes.
 func AssertLogged(t testing.TB, logs *bytes.Buffer, level shared.LogLevel, want string) {
 	t.Helper()
+	if !logged(logs, level, want) {
+		t.Errorf("no %s log line containing %q in:\n%s", level, want, logs)
+	}
+}
+
+// AssertNotLogged fails the test if logs holds a record at level whose message
+// contains want. Comparing against the raw output instead would never match a
+// Windows path, whose backslashes slog escapes, so the check could not fail.
+func AssertNotLogged(t testing.TB, logs *bytes.Buffer, level shared.LogLevel, want string) {
+	t.Helper()
+	if logged(logs, level, want) {
+		t.Errorf("unexpected %s log line containing %q in:\n%s", level, want, logs)
+	}
+}
+
+// logged reports whether logs holds a record at level whose message contains
+// want. The shared logger writes each record as `level=<level> msg=<message>`.
+// The level is read from that field, not searched for in the line, so a
+// message that itself says level=debug does not count at another level. A
+// message slog quoted (it held a space, quote or backslash) is unquoted first,
+// so want is the text as logged: a Windows path's backslashes match, not their
+// escaped form.
+func logged(logs *bytes.Buffer, level shared.LogLevel, want string) bool {
 	for line := range strings.Lines(logs.String()) {
-		if strings.Contains(line, "level="+string(level)) && strings.Contains(line, want) {
-			return
+		head, msg, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " msg=")
+		if !ok || head != "level="+string(level) {
+			continue
+		}
+		if unquoted, err := strconv.Unquote(msg); err == nil {
+			msg = unquoted
+		}
+		if strings.Contains(msg, want) {
+			return true
 		}
 	}
-	t.Errorf("no %s log line containing %q in:\n%s", level, want, logs)
+
+	return false
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/ivuorinen/gibidify/fileproc"
@@ -52,9 +51,7 @@ func TestCollectFilesLogsSkipReasons(t *testing.T) {
 		testutil.AssertLogged(t, logs, shared.LogLevelDebug, "Skipping "+filepath.Join(root, name)+": "+reason)
 	}
 	testutil.AssertLogged(t, logs, shared.LogLevelDebug, "Using ignore file "+gitignore)
-	if strings.Contains(logs.String(), "Skipping "+keep) {
-		t.Errorf("kept file logged as skipped:\n%s", logs)
-	}
+	testutil.AssertNotLogged(t, logs, shared.LogLevelDebug, "Skipping "+keep)
 }
 
 // TestCollectFilesWarnsOnlyWhenNoOtherRuleSkips verifies the oversized and
