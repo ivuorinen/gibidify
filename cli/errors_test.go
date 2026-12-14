@@ -552,6 +552,9 @@ func TestSuggestPathResolutionWithoutWorkingDirectory(t *testing.T) {
 	if err := os.Remove(gone); err != nil {
 		t.Skipf("cannot remove the working directory on this platform: %v", err)
 	}
+	if _, err := os.Getwd(); err == nil {
+		t.Skip("getcwd still succeeds for a removed directory on this system")
+	}
 
 	ui, output := createTestUI()
 	NewErrorFormatter(ui).suggestPathResolution("relative/file.txt")
