@@ -52,7 +52,8 @@ test-coverage: ## Run tests with coverage profile + HTML report
 
 # gobco checks one package per run and lists every branch the tests never take.
 test-branch-coverage: ## Report branch coverage per package (gobco)
-	@for pkg in $$(go list -f '{{.Dir}}' ./...); do \
+	@dirs=$$(go list -f '{{.Dir}}' ./...) || exit 1; \
+	printf '%s\n' "$$dirs" | while IFS= read -r pkg; do \
 		$(MISE) gobco -branch "$$pkg" || exit 1; \
 	done
 
