@@ -203,6 +203,7 @@ func TestLoadConfigIgnoresRelativeXDG(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", "relative/dir")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads this on Windows
 	dir := filepath.Join(home, ".config", shared.AppName)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
@@ -234,6 +235,7 @@ func TestLoadConfigUsesHomeWithoutXDG(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads this on Windows
 	dir := filepath.Join(home, ".config", shared.AppName)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
