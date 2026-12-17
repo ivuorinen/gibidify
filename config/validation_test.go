@@ -128,31 +128,9 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
-// TestIsValidFormat tests the IsValidFormat function.
-func TestIsValidFormat(t *testing.T) {
-	tests := []struct {
-		format string
-		valid  bool
-	}{
-		{"json", true},
-		{"yaml", true},
-		{"markdown", true},
-		{"JSON", true},
-		{"xml", false},
-		{"txt", false},
-		{"", false},
-		{"  json  ", true},
-	}
-
-	for _, tt := range tests {
-		result := config.IsValidFormat(tt.format)
-		if result != tt.valid {
-			t.Errorf("IsValidFormat(%q) = %v, want %v", tt.format, result, tt.valid)
-		}
-	}
-}
-
-// TestValidateOutputFormat tests the ValidateOutputFormat function.
+// TestValidateOutputFormat tests the ValidateOutputFormat function. The match
+// is exact: StartWriter switches on the same value, so "JSON" accepted here
+// failed later as an unsupported format.
 func TestValidateOutputFormat(t *testing.T) {
 	tests := []struct {
 		format  string
@@ -161,6 +139,8 @@ func TestValidateOutputFormat(t *testing.T) {
 		{"json", false},
 		{"yaml", false},
 		{"markdown", false},
+		{"JSON", true},
+		{"  json  ", true},
 		{"xml", true},
 		{"txt", true},
 		{"", true},

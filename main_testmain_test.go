@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 
 	"github.com/ivuorinen/gibidify/testutil"
@@ -8,5 +9,5 @@ import (
 
 // TestMain keeps the developer's own gibidify config out of the run() tests.
 func TestMain(m *testing.M) {
-	testutil.RunIsolated(m)
+	os.Exit(testutil.RunIsolated(m))
 }

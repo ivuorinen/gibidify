@@ -1,6 +1,7 @@
 package testutil
 
 import (
+	"os"
 	"testing"
 
 	"github.com/ivuorinen/gibidify/config"
@@ -8,7 +9,7 @@ import (
 
 // TestMain keeps the developer's own gibidify config out of the helper tests.
 func TestMain(m *testing.M) {
-	RunIsolated(m)
+	os.Exit(RunIsolated(m))
 }
 
 // TestRunIsolatedHidesUserConfig verifies that, under RunIsolated, loading the

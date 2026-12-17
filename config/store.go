@@ -51,7 +51,7 @@ func setNested(root map[string]any, key string, val any) {
 // getNested returns the value at the dot-separated key, if present.
 func getNested(root map[string]any, key string) (any, bool) {
 	var cur any = root
-	for _, p := range strings.Split(key, ".") {
+	for p := range strings.SplitSeq(key, ".") {
 		m, ok := cur.(map[string]any)
 		if !ok {
 			return nil, false
@@ -131,22 +131,31 @@ func ReadInConfig() error {
 // one that exists but cannot be read or parsed.
 var errNoConfigFile = errors.New("no config file found")
 
-// knownKeys lists every configuration key the application reads. The store
-// keeps no schema, so without this list a typo or a removed setting in a config
-// file was dropped without any message.
-var knownKeys = []string{
-	shared.ConfigKeyFileSizeLimit,
-	shared.ConfigKeyMaxConcurrency,
-	shared.ConfigKeyIgnoreDirectories,
-	shared.ConfigKeyFileTypesEnabled,
-	shared.ConfigKeyFileTypesCustomImageExtensions,
-	shared.ConfigKeyFileTypesCustomBinaryExtensions,
-	shared.ConfigKeyFileTypesCustomLanguages,
-	shared.ConfigKeyFileTypesDisabledImageExtensions,
-	shared.ConfigKeyFileTypesDisabledBinaryExtensions,
-	shared.ConfigKeyFileTypesDisabledLanguageExts,
-	shared.ConfigKeyResourceLimitsMaxFiles,
-	shared.ConfigKeyResourceLimitsMaxTotalSize,
+// knownKey is a configuration key the application reads and the kind of value
+// it requires.
+type knownKey struct {
+	name string
+	kind valueKind
+}
+
+// knownKeys lists every configuration key the application reads, in the order
+// validation reports them. The store keeps no schema, so without this list a
+// typo or a removed setting in a config file was dropped without any message.
+// The getters return a zero value for a mistyped key (`enabled: "true"` read
+// as false), so validation rejects a value of the wrong kind instead.
+var knownKeys = []knownKey{
+	{shared.ConfigKeyFileSizeLimit, kindInteger},
+	{shared.ConfigKeyMaxConcurrency, kindInteger},
+	{shared.ConfigKeyIgnoreDirectories, kindList},
+	{shared.ConfigKeyFileTypesEnabled, kindBoolean},
+	{shared.ConfigKeyFileTypesCustomImageExtensions, kindList},
+	{shared.ConfigKeyFileTypesCustomBinaryExtensions, kindList},
+	{shared.ConfigKeyFileTypesCustomLanguages, kindMap},
+	{shared.ConfigKeyFileTypesDisabledImageExtensions, kindList},
+	{shared.ConfigKeyFileTypesDisabledBinaryExtensions, kindList},
+	{shared.ConfigKeyFileTypesDisabledLanguageExts, kindList},
+	{shared.ConfigKeyResourceLimitsMaxFiles, kindInteger},
+	{shared.ConfigKeyResourceLimitsMaxTotalSize, kindInteger},
 }
 
 // unknownKeys returns the sorted dot-separated paths of explicitly set values
@@ -161,7 +170,7 @@ func unknownKeys() []string {
 			if prefix != "" {
 				path = prefix + "." + k
 			}
-			if slices.Contains(knownKeys, path) {
+			if slices.ContainsFunc(knownKeys, func(k knownKey) bool { return k.name == path }) {
 				continue
 			}
 			if child, ok := v.(map[string]any); ok && isKnownParent(path) {
@@ -181,7 +190,7 @@ func unknownKeys() []string {
 // isKnownParent reports whether path is a section containing known keys.
 func isKnownParent(path string) bool {
 	for _, k := range knownKeys {
-		if strings.HasPrefix(k, path+".") {
+		if strings.HasPrefix(k.name, path+".") {
 			return true
 		}
 	}
@@ -190,7 +199,7 @@ func isKnownParent(path string) bool {
 }
 
 // GetInt returns key as an int.
-func GetInt(key string) int { return toInt(cfg.lookup(key)) }
+func GetInt(key string) int { return int(GetInt64(key)) }
 
 // GetInt64 returns key as an int64.
 func GetInt64(key string) int64 { return toInt64(cfg.lookup(key)) }
@@ -210,19 +219,8 @@ func GetStringMapString(key string) map[string]string {
 	return toStringMapString(cfg.lookup(key))
 }
 
-func toInt(v any) int {
-	switch n := v.(type) {
-	case int:
-		return n
-	case int64:
-		return int(n)
-	case float64:
-		return int(n)
-	default:
-		return 0
-	}
-}
-
+// toInt64 converts the integer forms a YAML decode or Set produces; anything
+// else reads as 0 (validateTypes reports a mistyped value).
 func toInt64(v any) int64 {
 	switch n := v.(type) {
 	case int64:

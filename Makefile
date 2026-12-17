@@ -1,8 +1,9 @@
 # gibidify Makefile
 
 .PHONY: help all build install
-.PHONY: test test-verbose test-coverage
+.PHONY: test test-verbose test-coverage test-branch-coverage
 .PHONY: fmt fmt-check lint lint-go lint-static lint-sec lint-yaml lint-yamllint lint-actions lint-make lint-md lint-shell lint-docker lint-sast
+.PHONY: dupl deadcode
 .PHONY: ci
 .PHONY: security security-full vuln-check gosec-sarif vuln-sarif
 .PHONY: clean update-deps dev-setup hooks-setup
@@ -48,6 +49,13 @@ test-verbose: ## Run tests with verbose output
 test-coverage: ## Run tests with coverage profile + HTML report
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 	go tool cover -html=coverage.out -o coverage.html
+
+# gobco checks one package per run and lists every branch the tests never take.
+test-branch-coverage: ## Report branch coverage per package (gobco)
+	@dirs=$$(go list -f '{{.Dir}}' ./...) || exit 1; \
+	printf '%s\n' "$$dirs" | while IFS= read -r pkg; do \
+		$(MISE) gobco -branch "$$pkg" || exit 1; \
+	done
 
 # Format / lint --------------------------------------------------------------
 
@@ -97,10 +105,23 @@ lint-docker: ## Scan the Dockerfiles for misconfigurations (trivy)
 	$(MISE) trivy config --exit-code 1 Dockerfile
 	$(MISE) trivy config --exit-code 1 Dockerfile.release
 
+# The p/ packs leave out Go's audit rules, such as dangerous-exec-command;
+# r/go.lang.security.audit carries them. .semgrepignore replaces opengrep's
+# built-in ignore list, which skips every *_test.go file.
 lint-sast: ## Static analysis with opengrep registry rule packs
 	$(MISE) opengrep scan --error --quiet \
 		--config p/golang --config p/secrets --config p/github-actions \
-		--config p/dockerfile --config p/security-audit --config p/trailofbits .
+		--config p/dockerfile --config p/security-audit --config p/trailofbits \
+		--config r/go.lang.security.audit .
+
+# Analysis (reports, not run by lint) ----------------------------------------
+
+dupl: ## Report duplicated code, tests included (dupl)
+	$(MISE) dupl .
+
+# deadcode starts from main, so a function only tests call is listed too.
+deadcode: ## Report functions unreachable from main (deadcode)
+	$(MISE) deadcode .
 
 # CI -------------------------------------------------------------------------
 

@@ -1,10 +1,7 @@
 // Package cli provides command-line interface functionality for gibidify.
 package cli
 
-import (
-	"github.com/ivuorinen/gibidify/config"
-	"github.com/ivuorinen/gibidify/fileproc"
-)
+import "io"
 
 // Processor handles the main file processing logic.
 type Processor struct {
@@ -21,24 +18,12 @@ func NewProcessor(flags *Flags) *Processor {
 	// ANSI codes and progress-bar redraws.
 	ui.SetColorOutput(ui.enableColors && !flags.NoColors && !flags.NoUI)
 	ui.SetProgressOutput(ui.enableProgress && !flags.NoProgress && !flags.NoUI)
-	ui.SetSilentMode(flags.NoUI)
+	if flags.NoUI {
+		ui.output = io.Discard
+	}
 
 	return &Processor{
 		flags: flags,
 		ui:    ui,
-	}
-}
-
-// configureFileTypes configures the file type registry.
-func (p *Processor) configureFileTypes() {
-	if config.FileTypesEnabled() {
-		fileproc.ConfigureFromSettings(
-			config.CustomImageExtensions(),
-			config.CustomBinaryExtensions(),
-			config.CustomLanguages(),
-			config.DisabledImageExtensions(),
-			config.DisabledBinaryExtensions(),
-			config.DisabledLanguageExtensions(),
-		)
 	}
 }

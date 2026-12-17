@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/ivuorinen/gibidify/cli"
 	"github.com/ivuorinen/gibidify/shared"
 	"github.com/ivuorinen/gibidify/testutil"
 )
@@ -22,11 +23,9 @@ func TestMainReturnsOnSuccess(t *testing.T) {
 	origVersion, origArgs, origStdout := version, os.Args, os.Stdout
 	t.Cleanup(func() {
 		version, os.Args, os.Stdout = origVersion, origArgs, origStdout
-		resetFlagState()
 	})
 
 	version = "7.7.7-main"
-	resetFlagState()
 	os.Args = []string{"gibidify", "--version"}
 
 	r, w, err := os.Pipe()
@@ -46,6 +45,49 @@ func TestMainReturnsOnSuccess(t *testing.T) {
 	}
 	if out := string(captured); !strings.Contains(out, "gibidify 7.7.7-main") {
 		t.Errorf("main() --version stdout = %q, want it to contain the version", out)
+	}
+}
+
+// runMainEnv marks a child process started by TestMainExitsWithStatus: the
+// test runs main() with the arguments after "--" instead of starting another.
+const runMainEnv = "GIBIDIFY_TEST_RUN_MAIN"
+
+// TestMainExitsWithStatus runs main() in a child process, the only place its
+// os.Exit can be seen, and checks that a failed run ends the process with the
+// status exitCode chose. TestMainReturnsOnSuccess covers a successful run.
+func TestMainExitsWithStatus(t *testing.T) {
+	if os.Getenv(runMainEnv) == "1" {
+		os.Args = append([]string{"gibidify"}, flag.Args()...)
+		main()
+
+		return
+	}
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("locating the test binary: %v", err)
+	}
+	// exe is this test binary and the arguments are fixed, so no input reaches
+	// the command; opengrep flags any non-constant command name.
+	// nosemgrep
+	cmd := exec.CommandContext( // #nosec G204 -- runs this test binary itself with fixed arguments
+		t.Context(), exe, "-test.run=^"+t.Name()+"$", "--", testutil.TestCLIFlagNoUI,
+	)
+	cmd.Env = append(os.Environ(), runMainEnv+"=1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+
+	err = cmd.Run()
+
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
+		t.Fatalf("main() without a source: err = %v, want the process to exit with status 1", err)
+	}
+	if code := exitErr.ExitCode(); code != 1 {
+		t.Errorf("main() without a source exited with status %d, want 1; stderr:\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "source directory is required") {
+		t.Errorf("stderr = %q, want it to report the missing source", stderr.String())
 	}
 }
 
@@ -103,8 +145,10 @@ func TestExitCode(t *testing.T) {
 			wantStderr: []string{"Interrupted"},
 		},
 		{
-			name:       "user error",
-			err:        fmt.Errorf("parsing flags: %w", cli.NewCLIMissingSourceError()),
+			name: "user error",
+			err: fmt.Errorf("parsing flags: %w", shared.NewStructuredError(
+				shared.ErrorTypeValidation, shared.CodeValidationRequired, "source directory is required", "", nil,
+			)),
 			wantCode:   1,
 			wantStderr: []string{"source directory is required", "Suggestions"},
 		},
@@ -169,10 +213,11 @@ func TestExitCodeOfRun(t *testing.T) {
 	cancel()
 
 	tests := []struct {
-		name     string
-		ctx      context.Context
-		args     func(t *testing.T) []string
-		wantCode int
+		name       string
+		ctx        context.Context
+		args       func(t *testing.T) []string
+		wantCode   int
+		wantStderr string
 	}{
 		{
 			name: "missing source",
@@ -180,7 +225,21 @@ func TestExitCodeOfRun(t *testing.T) {
 			args: func(_ *testing.T) []string {
 				return []string{"gibidify", testutil.TestCLIFlagNoUI}
 			},
-			wantCode: 1,
+			wantCode:   1,
+			wantStderr: "source directory is required",
+		},
+		{
+			name: "format disagrees with destination extension",
+			ctx:  context.Background(),
+			args: func(t *testing.T) []string {
+				return []string{
+					"gibidify", testutil.TestCLIFlagSource, t.TempDir(), testutil.TestCLIFlagDestination,
+					filepath.Join(t.TempDir(), "out.json"), testutil.TestCLIFlagFormat, "markdown",
+					testutil.TestCLIFlagNoUI,
+				}
+			},
+			wantCode:   1,
+			wantStderr: "-format markdown does not match the .json extension of ",
 		},
 		{
 			name: "canceled context",
@@ -194,7 +253,8 @@ func TestExitCodeOfRun(t *testing.T) {
 					filepath.Join(t.TempDir(), testutil.TestOutputMD), testutil.TestCLIFlagNoUI,
 				}
 			},
-			wantCode: exitInterrupted,
+			wantCode:   exitInterrupted,
+			wantStderr: "Interrupted",
 		},
 	}
 
@@ -203,16 +263,17 @@ func TestExitCodeOfRun(t *testing.T) {
 			origArgs := os.Args
 			t.Cleanup(func() {
 				os.Args = origArgs
-				resetFlagState()
 			})
-			resetFlagState()
 			os.Args = tt.args(t)
 
 			var code int
-			_, _ = captureExitOutput(t, func() { code = exitCode(run(tt.ctx)) })
+			stderr, _ := captureExitOutput(t, func() { code = exitCode(run(tt.ctx)) })
 
 			if code != tt.wantCode {
 				t.Errorf("exitCode(run()) = %d, want %d", code, tt.wantCode)
+			}
+			if !strings.Contains(stderr, tt.wantStderr) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr, tt.wantStderr)
 			}
 		})
 	}

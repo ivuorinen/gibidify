@@ -48,12 +48,15 @@ go build -o gibidify .
 Flags:
 
 - `-source`: directory to scan.
-- `-destination`: output file path (optional; defaults to
-  `<source-directory-name>.<format>` in the
-  current directory, e.g. `src.markdown`). The output file is never read back as
-  input, even when it
-  lies inside the source tree.
-- `-format`: output format (`markdown`, `json`, or `yaml`).
+- `-destination`: output file path (optional; defaults to the source
+  directory's name with the format's extension, `.md`, `.json` or `.yaml`, in
+  the current directory, e.g. `src.md`). The output file is never read back as
+  input, even when it lies inside the source tree.
+- `-format`: output format (`markdown`, `json`, or `yaml`). When omitted, a
+  destination ending in `.md`/`.markdown`, `.json` or `.yaml`/`.yml` picks the
+  format; any other destination gets `json`. A `-format` that contradicts
+  one of those extensions (`-format markdown -destination out.json`) is an
+  error (exit status 1).
 - `-concurrency`: number of concurrent workers.
 - `--prefix` / `--suffix`: optional text blocks.
 - `--no-colors`: disable colored terminal output.
@@ -62,7 +65,9 @@ Flags:
 - `--verbose`: shorthand for `--log-level info` (an explicit `--log-level`
   wins).
 - `--log-level`: set log level (default: warn; accepted values: debug, info,
-  warn, error).
+  warn, error). `debug` names the rule that dropped each skipped file (for an
+  ignore file as `file:line:pattern`, like `git check-ignore -v`), each file
+  read with its size, and how the output file was written.
 - `--include-sensitive`: keep credential files that are skipped by default (see
   below).
 - `--version`: print version information and exit.

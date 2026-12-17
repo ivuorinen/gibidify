@@ -9,23 +9,23 @@ Generated: 2026-10-13
 Evidence:
 
 - `cli/processor_workers.go` `sendFiles` feeds `jobs chan fileJob` to a
-  worker pool (`startWorkers`, `p.flags.Concurrency` goroutines); each worker
-  runs the `fileproc.ProcessFileContext` filter and hands its result back on a
-  per-job `out` channel.
+  worker pool (`startWorkers`, `p.flags.Concurrency` goroutines); the workers
+  share one `fileproc.FileProcessor`, run its `ProcessWithContext` filter and
+  hand each result back on a per-job `out` channel.
 - `sequence` reorders the per-job channels into collection order and forwards
   them on `writeCh chan fileproc.WriteRequest` to the sink,
   `fileproc.StartWriter` (`cli/processor_processing.go` `processFiles`).
 - Stages share no state other than the channels; shutdown is channel-closure
   driven (`close(jobs)`, `close(order)`, `close(writeCh)`), and the writer
-  drains `writeCh` after an error (`fileproc/writer.go:25-29`).
+  drains `writeCh` after an error (`fileproc/writer.go` `StartWriter`).
 
 ### Strategy + Registry — Medium confidence
 
 Evidence:
 
-- `fileproc.FormatWriter` (`formats.go:19-23`) with three implementations
-  (`JSONWriter`, `MarkdownWriter`, `YAMLWriter`) plus `unsupportedFormatWriter`,
-  chosen in one place by format string (`StartWriter`, `writer.go:41-61`).
+- `fileproc.FormatWriter` (`formats.go:12-16`) with three implementations
+  (`JSONWriter`, `MarkdownWriter`, `YAMLWriter`), chosen in one place by format
+  string (`StartWriter`, `writer.go`).
 - `fileproc.FileTypeRegistry` singleton (`registry.go`) holding image, binary
   and language extension maps, extended and reduced from configuration
   (`ConfigureFromSettings`, `config.go`).
@@ -52,9 +52,9 @@ applies.
 
 1. `shared/` is a leaf: it imports no application package.
 2. `config/` imports only `shared/`; it holds no file-processing knowledge.
-    `fileproc/` receives configuration values through `config` getters read in
-    its constructors (`NewFileFilter`, `NewFileProcessor`) or as arguments
-    (`ConfigureFromSettings`); `config/` never imports `fileproc/`.
+    `fileproc/` reads configuration through `config` getters in its
+    constructors (`NewFileFilter`, `NewFileProcessor`) and in
+    `ConfigureFromSettings`; `config/` never imports `fileproc/`.
 3. `fileproc/` never imports `cli/`. Pipeline stages in `fileproc/` take and
     return channels or values; they do not call one another.
 4. Pipeline order is walker → processor → sequencer → writer, with no
@@ -65,7 +65,7 @@ applies.
 6. Output formats are selected only through `StartWriter`; no caller switches
     on a concrete writer type.
 7. The file-type registry is configured before any worker starts and is
-    read-only afterwards (stated at `fileproc/registry.go:17-19`); lookups
+    read-only afterwards (stated at `fileproc/registry.go:15-17`); lookups
     take no lock.
 8. Logging goes through `shared.GetLogger()`; no production package imports
     stdlib `log` or writes diagnostics to stderr directly. User-facing status
@@ -88,12 +88,11 @@ applies.
   ignore rules), classification (registry), per-file processing and output
   formatting (writers) — so the stage boundaries are file-level, not
   package-level.
-- Process-wide mutable singletons: `config.cfg`, the `fileproc` registry,
-  `cli.globalFlags`/`flagsParsed` and the `shared` logger. Tests reset them
-  through exported hooks (`config.Reset`, `fileproc.ResetRegistryForTesting`,
-  `cli.ResetFlags`) compiled into the production packages.
-- `fileproc.Walker` is an interface with no consumer (`CollectFiles` uses
-  `*ProdWalker` directly); see audit-12c8d813.
+- Process-wide mutable singletons: `config.cfg`, the `fileproc` registry and
+  the `shared` logger. Tests reset the registry through
+  `fileproc.ResetRegistryForTesting` (in `export_test.go`, so test-only) and
+  the config through `config.Reset`, which stays exported because `testutil`
+  calls it from other packages.
 
 ## Drift
 

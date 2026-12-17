@@ -26,6 +26,7 @@
 package testutil
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -38,13 +39,15 @@ import (
 )
 
 // RunIsolated runs m with XDG_CONFIG_HOME and HOME pointed at an empty
-// temporary directory and is meant to be the whole body of a package's
-// TestMain. config.LoadConfig searches both, so without it the suite read the
-// developer's own ~/.config/gibidify/config.yaml: a valid restrictive config
-// failed 11 tests, and a passing run tested that config instead of the defaults.
-// Tests that need a config file still pass their own path, which is searched
-// first.
-func RunIsolated(m *testing.M) {
+// temporary directory, removes the directory, and returns m.Run's exit code.
+// A package's whole TestMain is `os.Exit(testutil.RunIsolated(m))`: gobco
+// (`make test-branch-coverage`) only handles a TestMain that calls os.Exit, and
+// calling it here would skip the deferred removal. config.LoadConfig searches
+// both variables, so without this the suite read the developer's own
+// ~/.config/gibidify/config.yaml: a valid restrictive config failed 11 tests,
+// and a passing run tested that config instead of the defaults. Tests that need
+// a config file still pass their own path, which is searched first.
+func RunIsolated(m *testing.M) int {
 	dir, err := os.MkdirTemp("", "gibidify-test-home-*")
 	if err != nil {
 		panic("creating isolated config home: " + err.Error())
@@ -55,14 +58,13 @@ func RunIsolated(m *testing.M) {
 		}
 	}()
 
+	// os.Setenv fails only for an empty key or a key or value holding '=' or
+	// NUL: never for these constant keys and a MkdirTemp path.
 	for _, key := range []string{"XDG_CONFIG_HOME", "HOME"} {
-		if err := os.Setenv(key, dir); err != nil {
-			panic("setting " + key + ": " + err.Error())
-		}
+		_ = os.Setenv(key, dir)
 	}
 
-	// TestMain returning hands m.Run's result to os.Exit.
-	m.Run()
+	return m.Run()
 }
 
 // SuppressLogs suppresses logger output during testing to keep test output clean.
@@ -78,6 +80,25 @@ func SuppressLogs(t testing.TB) func() {
 	return func() {
 		logger.SetOutput(previous)
 	}
+}
+
+// CaptureLogs sends the shared logger's output at level and above to the
+// returned buffer until the test ends. It then restores the previous writer
+// and the default warn level: the logger cannot report its current level, and
+// a level left at debug would print every later test's debug lines.
+func CaptureLogs(t testing.TB, level shared.LogLevel) *bytes.Buffer {
+	t.Helper()
+	logs := &bytes.Buffer{}
+	logger := shared.GetLogger()
+	previous := logger.Output()
+	logger.SetOutput(logs)
+	logger.SetLevel(level)
+	t.Cleanup(func() {
+		logger.SetOutput(previous)
+		logger.SetLevel(shared.LogLevelWarn)
+	})
+
+	return logs
 }
 
 // OutputRestoreFunc represents a function that restores output after suppression.
@@ -111,9 +132,7 @@ func SuppressAllOutput(t testing.TB) OutputRestoreFunc {
 	// Return restore function
 	return func() {
 		// Close devNull first
-		if devNull != nil {
-			_ = devNull.Close() // Ignore close errors in cleanup
-		}
+		_ = devNull.Close() // Ignore close errors in cleanup
 
 		// Restore original outputs
 		os.Stdout = originalStdout
@@ -326,4 +345,48 @@ func AssertErrorContains(t testing.TB, err error, expectedSubstring, operation s
 	if !strings.Contains(err.Error(), expectedSubstring) {
 		t.Errorf("Operation %s error %q should contain %q", operation, err.Error(), expectedSubstring)
 	}
+}
+
+// AssertLogged fails the test unless logs, as collected by CaptureLogs, holds a
+// record at level whose message contains want. Records are read as logged
+// describes.
+func AssertLogged(t testing.TB, logs *bytes.Buffer, level shared.LogLevel, want string) {
+	t.Helper()
+	if !logged(logs, level, want) {
+		t.Errorf("no %s log line containing %q in:\n%s", level, want, logs)
+	}
+}
+
+// AssertNotLogged fails the test if logs holds a record at level whose message
+// contains want. Comparing against the raw output instead would never match a
+// Windows path, whose backslashes slog escapes, so the check could not fail.
+func AssertNotLogged(t testing.TB, logs *bytes.Buffer, level shared.LogLevel, want string) {
+	t.Helper()
+	if logged(logs, level, want) {
+		t.Errorf("unexpected %s log line containing %q in:\n%s", level, want, logs)
+	}
+}
+
+// logged reports whether logs holds a record at level whose message contains
+// want. The shared logger writes each record as `level=<level> msg=<message>`.
+// The level is read from that field, not searched for in the line, so a
+// message that itself says level=debug does not count at another level. A
+// message slog quoted (it held a space, quote or backslash) is unquoted first,
+// so want is the text as logged: a Windows path's backslashes match, not their
+// escaped form.
+func logged(logs *bytes.Buffer, level shared.LogLevel, want string) bool {
+	for line := range strings.Lines(logs.String()) {
+		head, msg, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " msg=")
+		if !ok || head != "level="+string(level) {
+			continue
+		}
+		if unquoted, err := strconv.Unquote(msg); err == nil {
+			msg = unquoted
+		}
+		if strings.Contains(msg, want) {
+			return true
+		}
+	}
+
+	return false
 }

@@ -49,9 +49,9 @@ func TestProcessorUnrelatableRootKeepsFullPath(t *testing.T) {
 	}
 }
 
-// TestProdWalkerUnresolvableRoot verifies a relative root that cannot be made
+// TestCollectFilesUnresolvableRoot verifies a relative root that cannot be made
 // absolute, because the working directory was removed, fails the walk.
-func TestProdWalkerUnresolvableRoot(t *testing.T) {
+func TestCollectFilesUnresolvableRoot(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("relies on getcwd failing for a removed working directory (Linux)")
 	}
@@ -67,7 +67,7 @@ func TestProdWalkerUnresolvableRoot(t *testing.T) {
 		t.Skip("getcwd still succeeds for a removed directory on this system")
 	}
 
-	found, err := fileproc.NewProdWalker(fileproc.WalkOptions{}).Walk("src")
+	found, _, err := fileproc.CollectFiles("src", fileproc.WalkOptions{})
 	var se *shared.StructuredError
 	if !errors.As(err, &se) || se.Code != shared.CodeFSPathResolution {
 		t.Fatalf("error = %v, want code %s", err, shared.CodeFSPathResolution)

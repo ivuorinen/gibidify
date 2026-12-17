@@ -15,6 +15,13 @@ import (
 	"github.com/ivuorinen/gibidify/testutil"
 )
 
+// outputData is the document every format writer produces, decoded in tests.
+type outputData struct {
+	Prefix string              `json:"prefix,omitempty" yaml:"prefix,omitempty"`
+	Suffix string              `json:"suffix,omitempty" yaml:"suffix,omitempty"`
+	Files  []fileproc.FileData `json:"files"            yaml:"files"`
+}
+
 // writeAll runs StartWriter over reqs and returns the output and writer error.
 func writeAll(t *testing.T, format, prefix, suffix string, reqs ...fileproc.WriteRequest) ([]byte, error) {
 	t.Helper()
@@ -81,12 +88,12 @@ func verifyValidOutput(t *testing.T, data []byte, format string) {
 	t.Helper()
 	switch format {
 	case "json":
-		var outStruct fileproc.OutputData
+		var outStruct outputData
 		if err := json.Unmarshal(data, &outStruct); err != nil {
 			t.Errorf("JSON unmarshal failed: %v", err)
 		}
 	case "yaml":
-		var outStruct fileproc.OutputData
+		var outStruct outputData
 		if err := yaml.Unmarshal(data, &outStruct); err != nil {
 			t.Errorf("YAML unmarshal failed: %v", err)
 		}
@@ -144,7 +151,7 @@ func TestStructuredOutputRoundTrips(t *testing.T) {
 				t.Fatalf(testutil.TestMsgUnexpectedError, err)
 			}
 
-			var out fileproc.OutputData
+			var out outputData
 			if err := unmarshal(data, &out); err != nil {
 				t.Fatalf("unmarshal failed: %v\n%s", err, data)
 			}
@@ -180,6 +187,26 @@ func TestJSONOutputKeepsHTMLCharacters(t *testing.T) {
 	if !json.Valid(data) {
 		t.Errorf("output is not valid JSON: %s", data)
 	}
+}
+
+// TestJSONOutputKeepsNonUTF8Path verifies a file whose name is not valid UTF-8,
+// which Linux file systems allow, is still written to the JSON output with the
+// invalid byte replaced by U+FFFD. The JSON writer treats encoding as
+// infallible; an encoder that rejected such a string would drop the file.
+func TestJSONOutputKeepsNonUTF8Path(t *testing.T) {
+	data, err := writeAll(t, "json", "", "",
+		fileproc.WriteRequest{Path: "bad\xffname.go", Content: testutil.LiteralPackageMain})
+	if err != nil {
+		t.Fatalf(testutil.TestMsgUnexpectedError, err)
+	}
+
+	var out outputData
+	if err := json.Unmarshal(data, &out); err != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", err, data)
+	}
+	assertFilesEqual(t, out.Files, []fileproc.WriteRequest{
+		{Path: "bad�name.go", Content: testutil.LiteralPackageMain},
+	})
 }
 
 // assertFilesEqual checks parsed output files match the requests exactly, in order.
@@ -221,8 +248,27 @@ func TestStartWriterReadOnlyFileReturnsError(t *testing.T) {
 }
 
 // TestStartWriterDrainsAfterStartFailure guards against the deadlock where a
-// failed Start returned without reading writeCh, blocking every producer.
+// writer that failed before writing anything (an unwritable output file, or a
+// format it does not support) returned without reading writeCh, blocking every
+// producer. The failure must still be returned: for the read-only file it is
+// the write error naming that file.
 func TestStartWriterDrainsAfterStartFailure(t *testing.T) {
+	tests := []struct{ format, wantErr string }{
+		{"json", "readonly_out"},
+		{"invalid", "unsupported format: invalid"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.format, func(t *testing.T) { requireDrainsAfterFailure(t, tt.format, tt.wantErr) })
+	}
+}
+
+// requireDrainsAfterFailure runs StartWriter in format against a read-only
+// output file while a producer sends on an unbuffered channel, and fails if the
+// producer is left blocked or StartWriter does not return an error containing
+// wantErr. The prefix is larger than the writer's output buffer, so Start's
+// write reaches the file and fails there, not at the final flush.
+func requireDrainsAfterFailure(t *testing.T, format, wantErr string) {
+	t.Helper()
 	outPath := filepath.Join(t.TempDir(), "readonly_out")
 	if err := os.WriteFile(outPath, nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -243,17 +289,16 @@ func TestStartWriterDrainsAfterStartFailure(t *testing.T) {
 		}
 	}()
 
+	prefix := strings.Repeat("p", 1<<20)
 	writerErr := make(chan error, 1)
-	go func() { writerErr <- fileproc.StartWriter(outFile, writeCh, "json", "PREFIX", "SUFFIX") }()
+	go func() { writerErr <- fileproc.StartWriter(outFile, writeCh, format, prefix, "SUFFIX") }()
 
 	select {
 	case <-producerDone:
 	case <-time.After(5 * time.Second):
 		t.Fatal("producer blocked: writer stopped draining after Start failed")
 	}
-	if err := <-writerErr; err == nil {
-		t.Fatal(testutil.TestMsgExpectedError)
-	}
+	testutil.AssertErrorContains(t, <-writerErr, wantErr, "StartWriter")
 }
 
 // TestMarkdownWriterSpecialCharacters verifies unusual paths and content are written.

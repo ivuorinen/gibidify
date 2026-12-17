@@ -22,8 +22,7 @@ const channelBuffer = 64
 func (p *Processor) Process(ctx context.Context) error {
 	start := time.Now()
 
-	// Configure file type registry
-	p.configureFileTypes()
+	fileproc.ConfigureFromSettings()
 
 	// Print startup info with colors
 	p.ui.PrintHeader("🚀 Starting gibidify")
@@ -69,7 +68,7 @@ func (p *Processor) Process(ctx context.Context) error {
 func (p *Processor) processFiles(ctx context.Context, files []string) (*runStats, error) {
 	stats := &runStats{}
 
-	absRoot, err := shared.AbsolutePath(p.flags.SourceDir)
+	absRoot, err := filepath.Abs(p.flags.SourceDir)
 	if err != nil {
 		return stats, shared.WrapError(
 			err, shared.ErrorTypeFileSystem, shared.CodeFSPathResolution, "failed to resolve source path",
@@ -156,7 +155,8 @@ type outputFile struct {
 }
 
 // commit moves a completed temporary output over the destination. The file
-// must already be closed.
+// must already be closed. The rename is logged at Debug: it is the moment the
+// destination changes, and a failure before it leaves the old output in place.
 func (o *outputFile) commit(dest string) error {
 	if o.tmpPath == "" {
 		return nil
@@ -166,6 +166,7 @@ func (o *outputFile) commit(dest string) error {
 
 		return fmt.Errorf("replacing %s: %w", dest, err)
 	}
+	shared.GetLogger().Debugf("Renamed %s to %s", o.tmpPath, dest)
 
 	return nil
 }
@@ -186,7 +187,8 @@ func (o *outputFile) discard() {
 // destination gets a temporary file in the same directory, so the final rename
 // stays on one filesystem; it is created 0600, or with the existing
 // destination's permissions. Any other destination (a device, FIFO or symlink)
-// is written directly, as there is nothing to replace atomically.
+// is written directly, as there is nothing to replace atomically. Which of the
+// two applies is logged at Debug.
 func (p *Processor) createOutputFile() (*outputFile, error) {
 	// Clean, as ValidateDestinationPath does, so the file written is the one
 	// that was validated.
@@ -203,6 +205,7 @@ func (p *Processor) createOutputFile() (*outputFile, error) {
 		if err != nil {
 			return nil, wrap(err)
 		}
+		shared.GetLogger().Debugf("Writing directly to %s: not a regular file, so not replaced atomically", dest)
 
 		return &outputFile{File: f}, nil
 	}
@@ -220,6 +223,7 @@ func (p *Processor) createOutputFile() (*outputFile, error) {
 			return nil, wrap(err)
 		}
 	}
+	shared.GetLogger().Debugf("Writing to temporary file %s", f.Name())
 
 	return out, nil
 }
