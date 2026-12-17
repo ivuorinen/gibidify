@@ -89,8 +89,12 @@ lint-yaml: ## Run only YAML formatter check (yamlfmt -lint)
 lint-yamllint: ## Run yamllint in strict mode
 	$(MISE) yamllint --strict $(YAML_FILES)
 
+# --online runs the checks that ask the GitHub API, such as archived-uses (an
+# action whose repository is archived), which zizmor covered. It reads the
+# token from GITHUB_TOKEN, GH_TOKEN or `gh auth login`; without one, GitHub
+# allows 60 unauthenticated requests an hour.
 lint-actions: ## Run GitHub Actions linter (jactionlint; warnings fail too)
-	$(MISE) jactionlint --strict-exit
+	$(MISE) jactionlint --strict-exit --online
 
 lint-make: ## Run only Makefile linter (checkmake)
 	$(MISE) checkmake --config=.checkmake Makefile
