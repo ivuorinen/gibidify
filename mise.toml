@@ -26,7 +26,7 @@ goreleaser = "2.20.6"
 # type-checks every file regardless of build constraints and panics on
 # fileproc's open_unix.go/open_other.go pair (rillig/gobco#40). v1.3.3 reports
 # the same results on the other packages. Move up once a release has the fix.
-"go:github.com/rillig/gobco" = "v1.3.3"
+"go:github.com/rillig/gobco" = "v1.3.4"
 # dupl (`make dupl`) reports duplicated code: token sequences repeated across
 # the module.
 "go:github.com/mibk/dupl" = "v1.1.0"

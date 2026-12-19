@@ -220,9 +220,9 @@ backend = "go:github.com/mibk/dupl"
 specifiers = ["v1.1.0"]
 
 [[tools."go:github.com/rillig/gobco"]]
-version = "1.3.3"
+version = "1.3.4"
 backend = "go:github.com/rillig/gobco"
-specifiers = ["v1.3.3"]
+specifiers = ["v1.3.4"]
 
 [[tools."go:github.com/securego/gosec/v2/cmd/gosec"]]
 version = "2.30.0"
