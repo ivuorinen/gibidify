@@ -8,7 +8,7 @@ lockfile = true
 
 [tools]
 checkmake = "0.3.2"
-editorconfig-checker = "4.0.2"
+editorconfig-checker = "4.1.0"
 gitleaks = "8.30.1"
 "go:golang.org/x/tools/cmd/goimports" = "0.53.0"
 # deadcode (`make deadcode`) lists functions no path from main reaches. It
