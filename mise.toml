@@ -33,9 +33,9 @@ goreleaser = "2.20.6"
 # gosec, revive and staticcheck type-check the module, so they use the go:
 # backend and are built with the project's Go toolchain.
 "go:github.com/securego/gosec/v2/cmd/gosec" = "v2.30.0"
-# jactionlint covers actionlint's checks and zizmor's audits, for workflows and
+# arbitre covers actionlint's checks and zizmor's audits, for workflows and
 # the composite action alike.
-jactionlint = "v2.7.2"
+arbitre = "v3.1.0"
 # github: backend, not the registry's aqua:opengrep/opengrep: opengrep 2.x renamed
 # its Linux assets (opengrep_manylinux_* became opengrep_linux_*) and the
 # aqua-registry recipe has no override for >= 2.0.0, so mise cannot resolve 2.x

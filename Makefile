@@ -93,8 +93,8 @@ lint-yamllint: ## Run yamllint in strict mode
 # action whose repository is archived), which zizmor covered. It reads the
 # token from GITHUB_TOKEN, GH_TOKEN or `gh auth login`; without one, GitHub
 # allows 60 unauthenticated requests an hour.
-lint-actions: ## Run GitHub Actions linter (jactionlint; warnings fail too)
-	$(MISE) jactionlint --strict-exit --online
+lint-actions: ## Run GitHub Actions linter (arbitre; warnings fail too)
+	$(MISE) arbitre --strict-exit --online
 
 lint-make: ## Run only Makefile linter (checkmake)
 	$(MISE) checkmake --config=.checkmake Makefile

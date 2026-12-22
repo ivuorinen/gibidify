@@ -34,7 +34,7 @@ Size limit 5MB, ignore dirs, custom types, max file count/total size caps
 
 **Linter**: revive (comprehensive rule set migrated from golangci-lint)
 **Command**: `make lint` (prek runs every hook: go vet, revive, staticcheck,
-gosec, govulncheck, jactionlint, editorconfig-checker, rumdl, yamlfmt,
+gosec, govulncheck, arbitre, editorconfig-checker, rumdl, yamlfmt,
 yamllint)
 **Complexity**: cognitive-complexity ≤15, cyclomatic ≤15, max-control-nesting ≤5
 **Security**: unhandled errors, secure coding patterns, credential detection

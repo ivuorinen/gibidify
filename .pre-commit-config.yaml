@@ -17,7 +17,7 @@ repos:
           - text
 
       - id: github-actions
-        name: jactionlint
+        name: arbitre
         entry: make lint-actions
         language: system
         files: ^\.github/

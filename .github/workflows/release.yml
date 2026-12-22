@@ -35,7 +35,7 @@ jobs:
           fetch-depth: 0 # Required for changelog generation
           persist-credentials: false
 
-      # cache-mode: none already blocks this cache. jactionlint 2.7 does not
+      # cache-mode: none already blocks this cache. arbitre 3.1 does not
       # apply cache-mode to a composite action's steps (it does to direct
       # steps), so its cache-poisoning rule needs the input as well.
       - name: Setup Go
