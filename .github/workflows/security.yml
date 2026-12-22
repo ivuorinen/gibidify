@@ -103,10 +103,10 @@ jobs:
       - name: Run opengrep
         run: make lint-sast
 
-      # GitHub Actions linting (jactionlint)
+      # GitHub Actions linting (arbitre)
       - name: Lint workflows
         env:
-          GITHUB_TOKEN: ${{ github.token }} # jactionlint --online: authenticated API lookups
+          GITHUB_TOKEN: ${{ github.token }} # arbitre --online: authenticated API lookups
         run: make lint-actions
 
       # Makefile Linting

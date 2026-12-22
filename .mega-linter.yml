@@ -25,10 +25,10 @@ DISABLE_LINTERS:
   - REPOSITORY_TRIVY
   - GO_GOLANGCI_LINT
   - YAML_PRETTIER
-  # jactionlint (security.yml, `make lint-actions`) replaces both.
+  # arbitre (security.yml, `make lint-actions`) replaces both.
   - ACTION_ACTIONLINT
   - ACTION_ZIZMOR
   # No infrastructure-as-code here. Its other surfaces are covered: the
   # Dockerfiles by trivy (`make lint-docker`) and hadolint, the workflows by
-  # jactionlint.
+  # arbitre.
   - REPOSITORY_CHECKOV
