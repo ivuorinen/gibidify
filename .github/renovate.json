@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>ivuorinen/renovate-config"]
+  "extends": ["github>ivuorinen/renovate-config"],
+  "packageRules": [
+    {
+      "description": "gobco v1.3.4 panics on this module (rillig/gobco#40); see mise.toml",
+      "matchPackageNames": ["github.com/rillig/gobco"],
+      "allowedVersions": "!/^v?1\\.3\\.4$/"
+    }
+  ]
 }

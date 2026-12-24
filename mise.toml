@@ -25,8 +25,10 @@ goreleaser = "2.20.6"
 # `go test -cover` (statements) does not measure. Held at v1.3.3: v1.3.4
 # type-checks every file regardless of build constraints and panics on
 # fileproc's open_unix.go/open_other.go pair (rillig/gobco#40). v1.3.3 reports
-# the same results on the other packages. Move up once a release has the fix.
-"go:github.com/rillig/gobco" = "v1.3.4"
+# the same results on the other packages. .github/renovate.json skips v1.3.4
+# only, so Renovate proposes the next release; CI does not run gobco, so run
+# `make test-branch-coverage` before merging that one.
+"go:github.com/rillig/gobco" = "v1.3.3"
 # dupl (`make dupl`) reports duplicated code: token sequences repeated across
 # the module.
 "go:github.com/mibk/dupl" = "v1.1.0"
