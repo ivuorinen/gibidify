@@ -47,7 +47,7 @@ arbitre = "v3.1.0"
 # once aqua-registry supports 2.x.
 "github:opengrep/opengrep" = "v2.2.0"
 prek = "0.6.1"
-"go:github.com/mgechev/revive" = "v1.17.1"
+"go:github.com/mgechev/revive" = "v1.18.0"
 rumdl = "v0.4.3"
 shfmt = "3.15.0"
 "go:honnef.co/go/tools/cmd/staticcheck" = "0.8.2"
