@@ -46,7 +46,7 @@ arbitre = "v3.1.0"
 # and mise.lock pins each asset's checksum. Return to `opengrep = "<version>"`
 # once aqua-registry supports 2.x.
 "github:opengrep/opengrep" = "v2.2.0"
-prek = "0.6.1"
+prek = "0.6.2"
 "go:github.com/mgechev/revive" = "v1.17.1"
 rumdl = "v0.4.3"
 shfmt = "3.15.0"
