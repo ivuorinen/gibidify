@@ -265,9 +265,9 @@ backend = "go:github.com/rillig/gobco"
 specifiers = ["v1.3.3"]
 
 [[tools."go:github.com/securego/gosec/v2/cmd/gosec"]]
-version = "2.30.0"
+version = "2.31.0"
 backend = "go:github.com/securego/gosec/v2/cmd/gosec"
-specifiers = ["v2.30.0"]
+specifiers = ["v2.31.0"]
 
 [[tools."go:golang.org/x/tools/cmd/deadcode"]]
 version = "0.53.0"
