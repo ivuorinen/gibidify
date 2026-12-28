@@ -20,7 +20,7 @@ gitleaks = "8.30.1"
 # its bug fixes. mise.lock records the version resolved at `mise lock` time;
 # `mise upgrade` moves it forward.
 "go:golang.org/x/vuln/cmd/govulncheck" = "latest"
-goreleaser = "2.20.6"
+goreleaser = "2.20.7"
 # gobco (`make test-branch-coverage`) reports branch coverage, which
 # `go test -cover` (statements) does not measure. Held at v1.3.3: v1.3.4
 # type-checks every file regardless of build constraints and panics on
