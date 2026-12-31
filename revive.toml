@@ -148,7 +148,7 @@ enableAllRules = true
 # IMPORT MANAGEMENT (from depguard, importas)
 # ============================================================================
 
-[rule.imports-blacklist]
+[rule.imports-blocklist]
 	arguments = [
 		"io/ioutil",      # Use os and io packages instead
 		"github.com/pkg/errors",  # Use standard errors package
