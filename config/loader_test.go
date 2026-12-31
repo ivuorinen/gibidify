@@ -143,7 +143,7 @@ func TestLoadConfigInvalidValueFails(t *testing.T) {
 func TestLoadConfigMalformedFileFails(t *testing.T) {
 	_, err := loadWithConfig(t, "ignoreDirectories: [secrets\n")
 
-	requireConfigError(t, err, "parsing config file")
+	_ = requireConfigError(t, err, "parsing config file")
 }
 
 // TestLoadConfigMissingFileIsQuiet verifies the no-config case loads the
@@ -194,7 +194,7 @@ func TestLoadConfigUnknownKeysWarn(t *testing.T) {
 func TestLoadConfigRejectsWrongTypes(t *testing.T) {
 	_, err := loadWithConfig(t, "fileTypes:\n  enabled: \"false\"\n")
 
-	requireConfigError(t, err, "fileTypes.enabled must be a boolean")
+	_ = requireConfigError(t, err, "fileTypes.enabled must be a boolean")
 }
 
 // TestLoadConfigIgnoresRelativeXDG verifies a relative XDG_CONFIG_HOME is
