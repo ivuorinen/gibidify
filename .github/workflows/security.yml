@@ -44,7 +44,7 @@ jobs:
       # Makefile targets below run them with `mise exec`. Go is set up first
       # because the go: backend tools (goimports, govulncheck) build with it.
       - name: Install tools
-        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
       # The mandatory Go linters. MegaLinter (pr-lint.yml) disables GO_REVIVE
       # and has no staticcheck, so without these steps they only ran in local
